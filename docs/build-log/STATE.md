@@ -8,11 +8,11 @@
 
 | | |
 |---|---|
-| Última fase concluída | **Fase 25 — Tutor IA: chat no servidor** ([handoff](./handoffs/25-tutor-chat-servidor.md)), sobre a [24](./handoffs/24-tutor-ingestao.md) e a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
+| Última fase concluída | **Fase 26 — Tutor IA: tela do aluno** ([handoff](./handoffs/26-tutor-tela-do-aluno.md)), fecha a série 23–26, sobre a [25](./handoffs/25-tutor-chat-servidor.md) e a [24](./handoffs/24-tutor-ingestao.md) e a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
-| Próxima fase | **Fase 26 — Tutor IA: tela do aluno** ([plano](./plan/26-tutor-tela-do-aluno.md), já corrigido com o que a 25 descobriu). Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
+| Próxima fase | Série do tutor fechada; **deploy só no fim** (ver pendências de produção no [handoff 26](./handoffs/26-tutor-tela-do-aluno.md)). Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
-| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23, a 24 e a 25 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md), [25](./handoffs/25-tutor-chat-servidor.md)); a 26 (tela) não iniciada. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
+| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23, 24, 25 e 26 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md), [25](./handoffs/25-tutor-chat-servidor.md), [26](./handoffs/26-tutor-tela-do-aluno.md)). Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
 | Fase 1 (Repositório) | ⏭️ **pulada por decisão do usuário** — ver "Pendências" |
 | Em andamento | **APK Android** (Fase 15, item 4): abre desde o build `e1522615`; faltam a tela inicial sem sessão e o login com Google — [handoff](./handoffs/15-apk-android.md) |
@@ -22,6 +22,13 @@ contra este arquivo. Caminho crítico: 11 (gateway) → 12 (o post pago passa a 
 quem não assina) → 13 (telas de assinar e de assinatura). **Até o fim da 13 não existe
 como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão no
 [`INDEX.md`](./INDEX.md).
+
+Estado real da Fase 26:
+
+- ✅ **tela do tutor** em `courses/[courseSlug]/tutor`: conversa em stream com `[n]` tocáveis e fontes, Resumir (aulas + documentos), Referências, conversas anteriores; entradas no curso e na aula; `CourseDTO.tutor` (estado por `tutorAccess`) e `GET /api/tutor/<id>/materials`
+- ✅ **348 testes** (+14); tsc limpo
+- ✅ **provado no navegador web** (stream incremental, fonte certa, resumo, referências, "não encontrei", plano do tutor perdido com a tela aberta, bloqueios por plano e por visitante)
+- ⚠️ não provado: celular/`expo/fetch`, 429 na tela, botão Parar, documentos no Resumir, layout de celular, stream atrás do Caddy; clique humano (a automação roda com `document.hidden`)
 
 Estado real da Fase 25:
 

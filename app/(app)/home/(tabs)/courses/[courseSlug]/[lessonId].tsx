@@ -188,6 +188,24 @@ const LessonBody = ({
         <CertificateLink code={course.certificate.code} issuedAt={course.certificate.issuedAt} />
       ) : null}
 
+      {course?.tutor?.allowed ? (
+        <XStack gap="$2" flexWrap="wrap">
+          <Link href={`/home/courses/${courseSlug}/tutor?lessonId=${lesson.id}` as any} data-testid="ask-tutor">
+            <Button size="$3" variant="outlined">
+              Perguntar ao tutor sobre esta aula
+            </Button>
+          </Link>
+          <Link
+            href={`/home/courses/${courseSlug}/tutor?lessonId=${lesson.id}&tab=summary` as any}
+            data-testid="summarize-lesson"
+          >
+            <Button size="$3" variant="outlined">
+              Resumir esta aula
+            </Button>
+          </Link>
+        </XStack>
+      ) : null}
+
       {lesson.body ? (
         <SizableText size="$4" color="$color11" lineHeight={24}>
           {lesson.body}

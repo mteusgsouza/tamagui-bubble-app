@@ -19,6 +19,11 @@ export const qk = (userId: string) => ({
   certificates: () => ['u', userId, 'certificates'] as const,
   notifications: () => ['u', userId, 'notifications'] as const,
 
+  tutor: {
+    threads: (courseId: string) => ['u', userId, 'tutor', courseId, 'threads'] as const,
+    materials: (courseId: string) => ['u', userId, 'tutor', courseId, 'materials'] as const,
+  },
+
   admin: {
     root: () => ['u', userId, 'admin'] as const,
     posts: () => ['u', userId, 'admin', 'posts'] as const,
@@ -47,5 +52,6 @@ export const STALE = {
   me: 60_000,
   certificates: 60_000,
   notifications: 60_000,
+  tutor: 30_000,
   admin: 0,
 } as const

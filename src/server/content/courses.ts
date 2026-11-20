@@ -24,7 +24,7 @@ import {
   media,
   plan,
 } from '~/database/schema-public'
-import { courseAccess, lessonAccess } from '~/server/access/contentAccess'
+import { courseAccess, lessonAccess, tutorAccess } from '~/server/access/contentAccess'
 import { toEpoch } from '~/server/api/serialize'
 
 import { loadCertificates } from './certificates'
@@ -32,6 +32,7 @@ import { loadEnrolledCourseIds } from './enrollments'
 
 import type {
   CourseDTO,
+  CourseTutorDTO,
   CourseModuleDTO,
   LessonDetailDTO,
   LessonDTO,
@@ -145,6 +146,36 @@ const toLesson = (
   progress,
 })
 
+/** Nome dos planos que abrem o tutor — uma query para todos os cursos (ou nenhuma). */
+async function loadTutorPlans(
+  planIds: (string | null)[],
+): Promise<Map<string, { id: string; name: string }>> {
+  const ids = [...new Set(planIds.filter((id): id is string => !!id))]
+  if (!ids.length) return new Map()
+  const rows = await getDb()
+    .select({ id: plan.id, name: plan.name })
+    .from(plan)
+    .where(inArray(plan.id, ids))
+  return new Map(rows.map((row) => [row.id, row]))
+}
+
+/** O tutor do curso para este visitante. Quem decide é `tutorAccess`; aqui só se traduz. */
+function toTutor(
+  row: typeof course.$inferSelect,
+  viewer: Viewer,
+  enrolled: ReadonlySet<string>,
+  plans: ReadonlyMap<string, { id: string; name: string }>,
+): CourseTutorDTO {
+  const enabled = row.tutorEnabled && !!row.tutorPlanId
+  const access = tutorAccess(viewer, row, enrolled)
+  return {
+    enabled,
+    allowed: enabled && access.allowed,
+    lockReason: enabled && !access.allowed ? access.reason : null,
+    plan: row.tutorPlanId ? (plans.get(row.tutorPlanId) ?? null) : null,
+  }
+}
+
 /**
  * Os cursos visíveis para o visitante, com módulos, aulas e progresso.
  *
@@ -210,6 +241,7 @@ export async function loadCourses(
     lessonRows.map((row) => row.lesson.id),
     viewer.id,
   )
+  const tutorPlans = await loadTutorPlans(courseRows.map((row) => row.course.tutorPlanId))
 
   const lessonsByCourse = new Map<string, LessonDTO[]>()
   for (const row of lessonRows) {
@@ -264,6 +296,7 @@ export async function loadCourses(
     requiredPlan: row.planId ? { id: row.planId, name: row.planName ?? '' } : null,
     modules: modulesByCourse.get(row.course.id) ?? [],
     lessons: lessonsByCourse.get(row.course.id) ?? [],
+    tutor: toTutor(row.course, viewer, enrolled, tutorPlans),
     locked: !(access.get(row.course.id)?.allowed ?? true),
     lockReason: (() => {
       const result = access.get(row.course.id)

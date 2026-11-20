@@ -45,3 +45,20 @@ export const ADMIN_MESSAGES: Record<string, string> = {
   'invalid-module': 'Esse módulo não é deste curso.',
   'missing-title': 'Falta o nome.',
 }
+
+export const TUTOR_MESSAGES: Record<string, string> = {
+  unauthenticated: 'Sua sessão expirou. Entre de novo.',
+  'tutor-disabled': 'Este curso não tem tutor.',
+  'needs-tutor-plan': 'O tutor deste curso exige um plano que você ainda não tem.',
+  'needs-enrollment': 'Comece o curso para conversar com o tutor.',
+  'needs-subscription': 'Assine para conversar com o tutor deste curso.',
+  'needs-plan': 'O seu plano não abre este curso.',
+  'needs-purchase': 'Compre o curso para conversar com o tutor.',
+  'daily-limit': 'Você chegou ao limite de perguntas de hoje. Volte amanhã.',
+  'question-too-long': 'A pergunta está longa demais. Resuma e tente de novo.',
+  'llm-unavailable': 'O tutor está indisponível no momento. Tente de novo mais tarde.',
+  'llm-failed': 'O tutor não conseguiu responder agora. Tente de novo em instantes.',
+  'not-found': 'Não achei isso neste curso.',
+  'tutor-failed': 'O tutor não respondeu. Tente de novo.',
+  internal: 'Algo deu errado. Tente de novo.',
+}

@@ -267,6 +267,18 @@ const CourseBody = ({
         </SizableText>
       ) : null}
 
+      {course.tutor?.enabled ? (
+        // o botão aparece também para quem ainda não pode usar: a tela do tutor mostra o porquê
+        <Button
+          size="$4"
+          variant="outlined"
+          onPress={() => router.push(`/home/courses/${course.slug}/tutor`)}
+          data-testid="open-tutor"
+        >
+          Tutor do curso
+        </Button>
+      ) : null}
+
       {course.description ? (
         <SizableText size="$4" color="$color11" lineHeight={24}>
           {course.description}

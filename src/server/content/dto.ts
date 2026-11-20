@@ -8,7 +8,7 @@
 // e `courseStats` já esperam número; converter na fronteira (`toEpoch`) é o que mantém
 // a migração respondível — se uma tela quebrar, não foi por causa de data.
 
-import type { LockReason } from '~/server/access/contentAccess'
+import type { LockReason, TutorLockReason } from '~/server/access/contentAccess'
 
 export type AuthorDTO = {
   id: string
@@ -163,6 +163,20 @@ export type CourseDTO = {
    */
   locked: boolean
   lockReason: LockReason | null
+  /** o tutor IA deste curso, do ponto de vista do visitante — decidido por `tutorAccess` */
+  tutor: CourseTutorDTO
+}
+
+/**
+ * `enabled` = o curso tem tutor ligado e com plano (a tela só mostra o botão assim).
+ * `allowed` = este visitante pode conversar; senão `lockReason` diz por quê e `plan` é o
+ * plano que abre o tutor (para o CTA de `needs-tutor-plan`).
+ */
+export type CourseTutorDTO = {
+  enabled: boolean
+  allowed: boolean
+  lockReason: TutorLockReason | null
+  plan: { id: string; name: string } | null
 }
 
 /** O detalhe da aula traz o contexto que o player usa no cabeçalho. */

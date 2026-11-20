@@ -57,6 +57,8 @@ export type Course = {
   certificate?: { code: string; issuedAt: number | null } | null
   /** matrícula ativa do visitante — a tela lê, nunca recalcula a regra */
   enrolled?: boolean
+  /** o tutor IA do curso para este visitante (o servidor decide; a tela só lê) */
+  tutor?: import('~/server/content/dto').CourseTutorDTO
   order: number
   coverMedia?: MediaViewMedia | null
   requiredPlan?: CoursePlan | null

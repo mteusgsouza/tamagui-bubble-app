@@ -26,7 +26,7 @@
 > 9. Ambiente de teste: o Assinante já está matriculado em `curso-aquisicao` (tutor ligado, plano Mensal, 5
 >    aulas indexadas). `scripts/helpers/dev-restart.sh` reinicia o dev server (rota nova exige reinício).
 
-**Status:** ⬜ pendente · **Pré-requisito humano:** — (build nativo novo só para provar no
+**Status:** ✅ entregue em 20/11/2026 — ver o [handoff](../handoffs/26-tutor-tela-do-aluno.md) · **Pré-requisito humano:** — (build nativo novo só para provar no
 celular) · **Depende de:** 25 (rotas e contrato SSE)
 
 ## Objetivo

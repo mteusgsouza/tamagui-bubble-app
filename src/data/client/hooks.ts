@@ -270,3 +270,31 @@ export function useAdminPlans() {
     queryFn: ({ signal }) => api.getAdminPlans({ signal }),
   })
 }
+
+// ---------------------------------------------------------------------------
+// Tutor IA (Fase 26)
+// ---------------------------------------------------------------------------
+
+/** As conversas do aluno **neste curso**. */
+export function useTutorThreads(courseId: string, enabled = true) {
+  const { userId, keys } = useKeys()
+
+  return useQuery({
+    queryKey: keys.tutor.threads(courseId),
+    enabled: Boolean(userId && courseId && enabled),
+    staleTime: STALE.tutor,
+    queryFn: ({ signal }) => api.getTutorThreads(courseId, { signal }),
+  })
+}
+
+/** Os documentos que dá para pedir resumo (as aulas o aluno já tem). */
+export function useTutorMaterials(courseId: string, enabled = true) {
+  const { userId, keys } = useKeys()
+
+  return useQuery({
+    queryKey: keys.tutor.materials(courseId),
+    enabled: Boolean(userId && courseId && enabled),
+    staleTime: STALE.tutor,
+    queryFn: ({ signal }) => api.getTutorMaterials(courseId, { signal }),
+  })
+}

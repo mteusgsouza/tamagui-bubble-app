@@ -161,3 +161,48 @@ export const adminCourses = <T = { ok: true }>(body: Record<string, unknown>) =>
 
 export const adminPlans = <T = { ok: true }>(body: Record<string, unknown>) =>
   post<T>('/admin/plans', body)
+
+// ---------------------------------------------------------------------------
+// Tutor IA (Fase 26) — o chat em si é `apiStreamPost` (`~/helpers/apiStream`)
+// ---------------------------------------------------------------------------
+
+const tutorPath = (courseId: string, rest: string) =>
+  `/tutor/${encodeURIComponent(courseId)}/${rest}`
+
+export const getTutorThreads = (courseId: string, init?: Init) =>
+  apiFetch<{ threads: import('~/server/tutor/threads').ThreadSummary[] }>(
+    tutorPath(courseId, 'threads'),
+    init,
+  )
+
+export const getTutorThread = (courseId: string, threadId: string, init?: Init) =>
+  apiFetch<{
+    thread: import('~/server/tutor/threads').ThreadSummary
+    messages: import('~/server/tutor/threads').MessageDto[]
+  }>(tutorPath(courseId, `threads${query({ threadId })}`), init)
+
+export const deleteTutorThread = (courseId: string, threadId: string) =>
+  apiFetch<{ ok: true }>(tutorPath(courseId, `threads${query({ threadId })}`), {
+    method: 'DELETE',
+  })
+
+export const getTutorMaterials = (courseId: string, init?: Init) =>
+  apiFetch<{ materials: import('~/server/tutor/materials').MaterialDTO[] }>(
+    tutorPath(courseId, 'materials'),
+    init,
+  )
+
+export const searchTutor = (
+  args: { courseId: string; q: string; lessonId?: string | null },
+  init?: Init,
+) =>
+  apiFetch<{
+    references: import('~/server/tutor/retrieve').Reference[]
+    degraded: boolean
+  }>(
+    tutorPath(
+      args.courseId,
+      `search${query({ q: args.q, lessonId: args.lessonId ?? undefined })}`,
+    ),
+    init,
+  )
