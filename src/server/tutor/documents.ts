@@ -186,8 +186,8 @@ export type TutorAdminDTO = {
 export async function loadTutorAdmin(
   viewer: Viewer,
   courseId: string,
-): Promise<TutorAdminDTO | null> {
-  if (!requireContentAdmin(viewer)) return null
+): Promise<TutorAdminDTO | 'forbidden' | null> {
+  if (!requireContentAdmin(viewer)) return 'forbidden'
   const db = getDb()
 
   const [[row], docs, plans] = await Promise.all([

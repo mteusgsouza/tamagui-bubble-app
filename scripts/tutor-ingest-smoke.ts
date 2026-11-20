@@ -341,7 +341,9 @@ try {
   const racing: IngestDeps = {
     ...deps,
     embed: async (texts) => {
-      // alguém salva a aula ENQUANTO o job gera os embeddings
+      // alguém salva a aula ENQUANTO o job gera os embeddings: o texto muda na aula
+      // e o documento é marcado de novo, como faz `updateLesson`
+      await db.update(lesson).set({ body: 'Versão B, salva no meio do caminho.' }).where(eq(lesson.id, ids.lesson))
       await syncLessonTutorDocument(db, {
         id: ids.lesson,
         courseId: ids.course,
@@ -353,10 +355,17 @@ try {
   }
   const r4 = await runTutorIngestJob(racing)
   const raced = await lessonDoc()
+  const racedChunks = await chunksOf(raced!.id)
   check(
-    'texto trocado no meio: o job descarta o resultado velho e o documento fica pending',
-    r4.ok && r4.superseded === 1 && raced?.status === 'pending',
+    'texto trocado no meio: o resultado velho é descartado (superseded) e o job refaz com o novo',
+    r4.ok && r4.superseded === 1 && raced?.status === 'ready',
     JSON.stringify(r4),
+  )
+  check(
+    'e o que sobra no banco é a versão B, nunca a A',
+    racedChunks.length > 0 &&
+      racedChunks.some((c) => c.content.includes('Versão B')) &&
+      !racedChunks.some((c) => c.content.includes('Versão A')),
   )
 
   // --- 7. troca de modelo de embeddings ---------------------------------------------------

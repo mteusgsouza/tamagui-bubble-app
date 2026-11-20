@@ -1,6 +1,6 @@
 # Fase 23 — Tutor IA: fundação (pgvector, schema, gate, provedores)
 
-**Status:** 🟡 código escrito em 20/11/2026, provas de runtime pendentes ([handoff](../handoffs/23-tutor-fundacao.md);
+**Status:** ✅ pronta e provada em runtime em 20/11/2026 (falta só o stream atrás do Caddy, no deploy) ([handoff](../handoffs/23-tutor-fundacao.md);
 duas divergências deste plano estão lá: `TutorLockReason` à parte e `TUTOR_*` fora do bloco `env`) ·
 **Pré-requisito humano:** chave de API da DeepSeek (teste) e
 Ollama instalado com `ollama pull bge-m3` · **Depende de:** 19 (matrícula) — nada da 20–22

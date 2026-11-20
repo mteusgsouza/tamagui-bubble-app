@@ -1,6 +1,6 @@
 # Fase 24 — Tutor IA: ingestão do material (admin)
 
-**Status:** 🟡 código escrito em 20/11/2026, provas de runtime pendentes ([handoff](../handoffs/24-tutor-ingestao.md);
+**Status:** ✅ pronta e provada em runtime em 20/11/2026 ([handoff](../handoffs/24-tutor-ingestao.md);
 divergência: a aula só vira documento com o tutor ligado) · **Pré-requisito humano:** o mesmo da 23 (Ollama com `bge-m3`
 rodando) · **Depende de:** 23 (tabelas do tutor, `embed()`, pgvector)
 

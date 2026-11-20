@@ -25,7 +25,7 @@ embedding em `tutorChunk` — com status visível no admin.
 - **Seletor** — `pickFile('document')`; `.md` sem `type` (Windows) tem o mime deduzido pela extensão
 - **Dependência** — `unpdf@2.2.1`, instalada pela WSL
 - **Provas** — `src/test/unit/tutor-ingest.test.ts` (22 testes) e `scripts/tutor-ingest-smoke.ts`
-  (20 verificações no Postgres, com embedding e download falsos)
+  (21 verificações no Postgres, com embedding e download falsos)
 
 ## Decisões
 
@@ -48,12 +48,12 @@ embedding em `tutorChunk` — com status visível no admin.
 
 ## Comandos pro usuário rodar (em ordem)
 
-`tsc` (limpo) e `bun test:unit` (**305 testes**) rodei eu, pela WSL. **Nada de banco/Docker rodou.**
+`tsc` (limpo), `bun test:unit` (**305 testes**), o smoke e o navegador rodei eu (WSL + Docker), em 20/11/2026 — os passos abaixo ficam para repetir.
 
 1. Abrir o **Docker Desktop** e esperar o engine (o ícone ficar verde). Abri o app, mas o engine
    não subiu sozinho — provavelmente está esperando um clique.
 2. `bun backend:clean && bun backend` (pg17 + pgvector; aplica as migrations da 23)
-3. `bun run:dev scripts/tutor-ingest-smoke.ts` → esperado: 20 ✅ e "tudo verde". Se recusar
+3. `bun run:dev scripts/tutor-ingest-smoke.ts` → esperado: 21 ✅ e "tudo verde". Se recusar
    rodar por "documento pendente", é a trava de segurança: apague-os e rode de novo
 4. **No navegador** (upload só se prova no navegador): `bun dev`, entrar como **Criador**, abrir
    um curso → seção **Tutor IA** → ligar, escolher o plano, **Salvar tutor** → enviar um `.md`
@@ -65,13 +65,9 @@ embedding em `tutorChunk` — com status visível no admin.
 
 ## Conhecido e NÃO resolvido
 
-- 🔴 **Nada disto rodou contra o Postgres, o Ollama ou o R2.** O smoke existe, mas não foi
-  executado. Pontos que só o runtime prova: `make_interval(mins => $1)` no claim (parâmetro
-  tipado pelo Postgres), o `FOR UPDATE` do Drizzle na transação final, o `INSERT` com vetor
-  como `number[]`, e o `unpdf` com um PDF real (só provei o caminho de erro e o de TXT/MD)
-- 🔴 **O upload pelo navegador nunca foi clicado** — `CourseTutor.tsx` só passou no typecheck
-- ⚠️ **O smoke usa um PDF "em branco" escrito à mão**; o `pdf.js` pode reconstruí-lo ou recusá-lo.
-  A verificação aceita as duas mensagens (`escaneada` ou `abrir`)
+- ✅ **Provado em runtime (20/11/2026)**: `tutor-ingest-smoke.ts` **21/21 verde** no Postgres (inclusive o claim com `make_interval`, o `FOR UPDATE` da transação final e o vetor como `number[]`); e **no navegador**, como Criador, com `bge-m3` real: ligar o tutor (as 5 aulas foram de "Na fila" a "Pronto" sozinhas, pelo `refetchInterval`), subir um PDF **com texto** pelo botão (PUT no R2 por CORS → `complete` → documento → job baixa, `unpdf` extrai, página 1, vetor de 1024), subir um PDF **sem texto** (→ "Falhou", com a mensagem em vermelho), esconder, reprocessar, apagar, e editar a aula (mesmo texto: `processedAt` não muda; texto novo: `pending` → `ready` com o conteúdo novo)
+- ⚠️ **O seletor de arquivo do sistema não foi clicado**: injetei o `File` no `<input type=file>` que o `pickFile` cria (o resto do caminho é o real). O diálogo do SO e a dedução de mime de `.md` sem `type` (Windows) seguem sem prova
+- ⚠️ O PDF com texto era **mínimo, de uma página, gerado à mão**; PDF real (várias páginas, fontes embutidas, 30 MB) não foi medido
 - ⚠️ **PDF grande**: `extractText` carrega o documento inteiro na RAM (até 30 MB, numa máquina
   de 1 GB). Não medido
 - ⚠️ **Falha transitória do Ollama vira `failed`**, não retry automático: o criador reprocessa

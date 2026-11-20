@@ -83,13 +83,9 @@ Esperado: `·` aparecendo em pedaços, "chegou em pedaços" com mais de 1 delta,
 
 ## Conhecido e NÃO resolvido
 
-- 🔴 **Nada disto rodou em runtime**: nem a migration, nem o smoke, nem o stream, nem o build da
-  imagem. Typecheck e unidade não provam nenhum dos quatro. A migration em particular **nunca
-  foi aplicada** — o SQL foi lido, não executado
-- 🔴 **O `Dockerfile` do Postgres de produção nunca foi construído.** `with_llvm=no` e os
-  caminhos copiados (`/usr/local/lib/postgresql`, `/usr/local/share/postgresql/extension`) são
-  os do `postgres:17-alpine` oficial, mas conferidos de memória. Se `make` pedir `clang`, ver o
-  erro: não adianta trocar para a imagem Debian (muda collation com o mesmo diretório de dados)
+- ✅ **Provado em runtime (20/11/2026)**, com `bun backend:clean` em pg17: as duas migrations aplicam (`vector` 0.8.7, `tutorChunk` com `vector(1024)`, `tsv` gerada, GIN e a FK composta, as 4 tabelas e as 2 colunas do curso); `tutor-smoke.ts` verde com a DeepSeek e o `bge-m3` reais (29 deltas, o 1º em 706 ms, `usage` e `finish_reason` no fim, vetores de 1024); `curl -N` em `/api/dev/stream-test` recebe **um evento por segundo** do One
+- ✅ **Imagem de produção construída e testada**: `deploy/aws/postgres/Dockerfile` compila (com `with_llvm=no`, sem ajuste), dá Postgres 17.12 sobre musl com pgvector 0.8.0, `CREATE EXTENSION vector` funciona e uma distância de cosseno foi calculada. 424 MB
+- 🔴 **O stream atrás do Caddy NÃO foi testado** — só existe em produção. Vale repetir o `curl -N` contra o domínio depois do deploy. O Caddyfile não tem `encode`, e o Caddy dá flush sozinho em `text/event-stream`, mas isso é leitura, não prova. No nativo, o `expo/fetch` também não foi exercido (Fase 26)
 - 🔴 **Produção precisa de `docker compose up -d --build db`** antes da próxima migration —
   e `bash scripts/deploy.sh` **não** reconstrói o banco. Sem a imagem nova, a migration
   `pgvector_extension` falha com `extension "vector" is not available` e **o app novo não sobe**

@@ -37,7 +37,8 @@ export const GET: Endpoint = async (request) => {
   try {
     const viewer = await loadViewer(auth)
     const tutor = await loadTutorAdmin(viewer, courseId)
-    if (!tutor) return FAIL.forbidden('Só o criador administra o tutor.')
+    if (tutor === 'forbidden') return FAIL.forbidden('Só o criador administra o tutor.')
+    if (!tutor) return FAIL.notFound('Curso não encontrado.')
     return Response.json({ tutor })
   } catch (error) {
     console.error('[admin/tutor] listagem falhou', error)

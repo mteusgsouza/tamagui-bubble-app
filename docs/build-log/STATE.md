@@ -12,7 +12,7 @@
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
 | Próxima fase | **Fase 14 — E-mail transacional** (o transporte de 22 é mínimo) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
-| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 e a 24 estão escritas (20/11/2026), faltam as provas de runtime** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md)); 25–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
+| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 e a 24 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md)); 25–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
 | Fase 1 (Repositório) | ⏭️ **pulada por decisão do usuário** — ver "Pendências" |
 | Em andamento | **APK Android** (Fase 15, item 4): abre desde o build `e1522615`; faltam a tela inicial sem sessão e o login com Google — [handoff](./handoffs/15-apk-android.md) |
@@ -29,8 +29,8 @@ Estado real da Fase 24:
 - ✅ a aula vira documento sozinha **se o curso tem tutor ligado** (hash de título + corpo; salvar sem mudar não reindexa); ligar o tutor faz o backfill
 - ✅ admin: seção **Tutor IA** na tela do curso, rota `/api/admin/tutor/<courseId>`, cron `tutor-ingest`; ligar sem plano é recusado pelo servidor
 - ✅ **305 testes** (+22); tsc limpo, incluindo `scripts/`
-- 🔴 **Nada rodou em runtime**: o `tutor-ingest-smoke.ts` (20 verificações) nunca foi executado, o upload pelo navegador nunca foi clicado e o `unpdf` só foi exercido nos caminhos de erro e de TXT/MD
-- 🔴 o Docker Desktop não subiu o engine quando tentei abrir (20/11/2026) — provavelmente espera um clique
+- ✅ **provado em runtime**: `tutor-ingest-smoke.ts` 21/21 no Postgres; no navegador, ligar o tutor, subir PDF com texto (R2 → `unpdf` → `bge-m3` → 1024 dims), PDF sem texto → "Falhou" legível, esconder/reprocessar/apagar, e editar a aula reindexa só quando o texto muda
+- ⚠️ não provado: o diálogo de arquivo do SO (o `File` foi injetado no `<input>`), PDF real grande, e o número de queries com `DB_LOG=1`
 - ⚠️ cron de ingestão sem agendador; falha transitória do Ollama vira `failed` (reprocessar à mão)
 
 Estado real da Fase 23:
@@ -39,8 +39,9 @@ Estado real da Fase 23:
 - ✅ `tutorAccess` pura em `contentAccess.ts` (chama `courseAccess`, não copia); `TutorLockReason` é tipo **à parte** de `LockReason`
 - ✅ adaptadores `src/server/ai/` (`llm`, `embeddings`, parser de SSE); sem provedor devolvem `no-provider`, dimensão errada **lança**
 - ✅ **282 testes** (+30); tsc limpo
-- 🔴 **Nada rodou em runtime**: a migration nunca foi aplicada, o smoke e a rota de stream não foram abertos, a imagem de produção do Postgres nunca foi construída
-- 🔴 **Produção: o `deploy.sh` não reconstrói o banco.** Antes do próximo deploy é preciso `docker compose up -d --build db` na Lightsail (com `backup.sh` antes); sem a imagem com pgvector a migration falha e o app novo não sobe
+- ✅ **provado em runtime**: migrations em pg17 (`vector` 0.8.7, `tutorChunk`, FK composta, `tsv` gerada); `tutor-smoke.ts` com DeepSeek e `bge-m3` reais; stream do One a 1 evento/s; **imagem de produção construída** (Postgres 17.12 musl + pgvector 0.8.0, `CREATE EXTENSION` e distância de cosseno ok)
+- 🔴 **não provado: o stream atrás do Caddy** (só existe em produção) — repetir o `curl -N` depois do deploy
+- 🔴 **Produção: o `deploy.sh` não reconstrói o banco.** Antes do próximo deploy é preciso `docker compose up -d --build db` na Lightsail (com `backup.sh` antes); sem a imagem com pgvector a migration falha e o app novo não sobe. A imagem já foi construída e testada localmente
 - ⚠️ `TUTOR_*` não estão no bloco `env` do `package.json` (de propósito, invariante 6) — lidas por `src/server/ai/config.ts`
 
 Estado real da Fase 22:
@@ -288,6 +289,9 @@ Estado real da Fase 4:
   = fora da visão do cliente.
 
 ## Ambiente
+
+- ℹ️ **Docker Desktop: a pasta de dados foi movida para `E:\DockerData`** (20/11/2026). O `docker_data.vhdx` tinha 31 GB no `C:`, que ficou com 3,6 GB livres, e o engine caiu com "Docker Desktop is unable to start" no meio do pull da imagem do Ollama. Se o sintoma voltar, confira o espaço livre antes de qualquer outra coisa.
+- ℹ️ **Dev: o agente pode subir o `bun dev`** em background (`exec bun dev` por um script na WSL; no Git Bash use `MSYS_NO_PATHCONV=1`). O 1º carregamento depois de `backend:clean` reotimiza as dependências e recarrega duas vezes (~40 s de tela em branco).
 
 - Projeto em `F:\apps\bubble-app\mobile-bubble-app\`, rodado do **WSL Ubuntu-22.04**
   em `/mnt/f/apps/bubble-app/mobile-bubble-app`.
@@ -1050,8 +1054,8 @@ Três provedores, porque cada peça tem uma exigência diferente:
 - [`handoffs/08-admin.md`](./handoffs/08-admin.md)
 - [`handoffs/09-billing.md`](./handoffs/09-billing.md)
 - [`handoffs/10-auth.md`](./handoffs/10-auth.md)
-- [`handoffs/24-tutor-ingestao.md`](./handoffs/24-tutor-ingestao.md) — tutor IA, ingestão (20/11/2026; provas de runtime pendentes)
-- [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provas de runtime pendentes)
+- [`handoffs/24-tutor-ingestao.md`](./handoffs/24-tutor-ingestao.md) — tutor IA, ingestão (20/11/2026; provado em runtime)
+- [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provado em runtime, falta o stream atrás do Caddy)
 - [`handoffs/15-apk-android.md`](./handoffs/15-apk-android.md) — em andamento
 - [`handoffs/composer-midia.md`](./handoffs/composer-midia.md) — composer, mídia e contas
   de teste (01/11/2026, commit `6616078`). **Leia antes da Fase 18**: é o "Contrato pro
