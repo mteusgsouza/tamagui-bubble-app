@@ -8,9 +8,9 @@
 
 | | |
 |---|---|
-| Última fase concluída | **Fase 22 — Aviso de conteúdo novo, parte e-mail** ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) — provada no Postgres; Ajustes validada no navegador, push não feito |
+| Última fase concluída | **Fase 24 — Tutor IA: ingestão** ([handoff](./handoffs/24-tutor-ingestao.md)), sobre a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
-| Próxima fase | **Fase 14 — E-mail transacional** (o transporte de 22 é mínimo) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
+| Próxima fase | **Fase 25 — Tutor IA: chat no servidor** ([plano](./plan/25-tutor-chat-servidor.md)); depois a 26. Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
 | Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 e a 24 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md)); 25–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |

@@ -87,3 +87,31 @@ embedding em `tutorChunk` — com status visível no admin.
   seguida, mas há uma janela)
 - `page` é `null` para TXT, MD e aula: a citação cai para "título do documento / aula"
 - `embed()` para a pergunta, `chatStream()` para a resposta (ver o plano 25)
+
+## Estado do ambiente de dev ao fim da sessão (20/11/2026)
+
+Para o agente da Fase 25 não perder tempo redescobrindo:
+
+- **Docker** (dados em `E:\DockerData`): `mobile-bubble-app-pgdb-1` (pgvector pg17, :5533) e
+  `mobile-bubble-app-ollama-1` (:11434, com `bge-m3` baixado) no ar. Banco recriado do zero
+  em 20/11 por `backend:clean` — as migrations estão todas aplicadas
+- **Dados**: seeds rodados (`seed-courses`, `seed-posts`, `seed-dev-accounts`). Curso
+  `curso-aquisicao` com **tutor ligado, plano Mensal**, 5 aulas indexadas (`ready`, 1 trecho
+  cada) e o material "Apostila ZEBRA" (PDF, contém o marcador `ZEBRA-QUANTICA`, **escondido**
+  do tutor — `published = false`). A aula `aula-pergunta` tem o marcador `ORQUIDEA-VERMELHA`.
+  Há mais de um curso? Não: **a Fase 25 precisa criar um segundo curso com tutor** para o
+  teste do canário (isolamento entre cursos)
+- **Contas** (`src/constants/devAccounts.ts`): Criador, Admin, Assinante (plano mensal,
+  **sem matrícula** no curso), Visitante. Para testar o tutor como aluno: matricular o
+  Assinante (`POST /api/enroll` ou "Conceder acesso" no admin) — e o plano do tutor é o Mensal
+- **Servidor**: `bun dev` foi subido em background pela sessão anterior e pode ou não ainda
+  estar de pé (`curl -s localhost:8081/api/health`). O 1º carregamento reotimiza dependências
+  (~40 s de tela em branco). Navegador de automação: entrar por
+  `fetch('/api/auth/sign-in/email', ...)` na página, não pelo atalho de login (o
+  `document.hidden` trava os botões animados)
+- **Chaves**: `DEEPSEEK_API_KEY` no `.env.local` (a config aceita esse nome). Nunca em
+  `.env.development`, que é versionado
+- **Comandos de WSL**: ver `CLAUDE.md` (o `bun` é sempre o da WSL, com PATH explícito).
+  Do Git Bash, script em arquivo + `MSYS_NO_PATHCONV=1`; heredoc longo com crases quebra, use
+  a ferramenta Write para criar o script
+- **Git**: tudo comitado até `5e6a017`; nenhum push, nenhum deploy
