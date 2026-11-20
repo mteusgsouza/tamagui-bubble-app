@@ -12,6 +12,7 @@
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
 | Próxima fase | **Fase 14 — E-mail transacional** (o transporte de 22 é mínimo) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
+| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 está escrita (20/11/2026), faltam as provas de runtime** ([handoff](./handoffs/23-tutor-fundacao.md)); 24–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
 | Fase 1 (Repositório) | ⏭️ **pulada por decisão do usuário** — ver "Pendências" |
 | Em andamento | **APK Android** (Fase 15, item 4): abre desde o build `e1522615`; faltam a tela inicial sem sessão e o login com Google — [handoff](./handoffs/15-apk-android.md) |
@@ -21,6 +22,16 @@ contra este arquivo. Caminho crítico: 11 (gateway) → 12 (o post pago passa a 
 quem não assina) → 13 (telas de assinar e de assinatura). **Até o fim da 13 não existe
 como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão no
 [`INDEX.md`](./INDEX.md).
+
+Estado real da Fase 23:
+
+- ✅ **schema do tutor**: `tutorDocument`, `tutorThread`, `tutorMessage` (públicas) e `tutorChunk` (privada, FK composta `(documentId, courseId)`, `vector(1024)`, `tsv` gerada); `course.tutorEnabled | tutorPlanId`. Migration da extensão à mão, com timestamp anterior
+- ✅ `tutorAccess` pura em `contentAccess.ts` (chama `courseAccess`, não copia); `TutorLockReason` é tipo **à parte** de `LockReason`
+- ✅ adaptadores `src/server/ai/` (`llm`, `embeddings`, parser de SSE); sem provedor devolvem `no-provider`, dimensão errada **lança**
+- ✅ **282 testes** (+30); tsc limpo
+- 🔴 **Nada rodou em runtime**: a migration nunca foi aplicada, o smoke e a rota de stream não foram abertos, a imagem de produção do Postgres nunca foi construída
+- 🔴 **Produção: o `deploy.sh` não reconstrói o banco.** Antes do próximo deploy é preciso `docker compose up -d --build db` na Lightsail (com `backup.sh` antes); sem a imagem com pgvector a migration falha e o app novo não sobe
+- ⚠️ `TUTOR_*` não estão no bloco `env` do `package.json` (de propósito, invariante 6) — lidas por `src/server/ai/config.ts`
 
 Estado real da Fase 22:
 
@@ -898,9 +909,32 @@ Três provedores, porque cada peça tem uma exigência diferente:
    `canAccessPostMedia`, `canAccessComment` e `canAccessReaction` **delegam ao
    `postGate`** — relaxar o `postGate` sem trocar as três primeiro vaza `storageKey` e
    comentário de post pago.
+21. ⬜ **Tutor IA: quem usa é matriculado + plano do tutor** (decisão do usuário,
+   18/11/2026 — Fases 23–26, nada executado ainda). Cada curso escolhe um plano
+   (`course.tutorPlanId`); o tutor abre para quem tem **matrícula ativa no curso e**
+   assinatura ativa desse plano. A matrícula não é opcional: sem ela, um assinante do
+   plano leria pelo bot um curso vendido à parte que não comprou. A regra é
+   `tutorAccess` em `contentAccess.ts`, chamando `courseAccess` — não copiando.
+22. ⬜ **Tutor IA: provedor pelo protocolo compatível com OpenAI, sem Claude** (decisão do
+   usuário, 18/11/2026). DeepSeek (API) para testar, LLM local como destino; embeddings no
+   Ollama com `bge-m3` (a DeepSeek não tem embeddings). Trocar de provedor é trocar
+   `TUTOR_LLM_*` / `TUTOR_EMBED_*`. ⚠️ Com a DeepSeek, material do curso e perguntas de
+   aluno saem para um terceiro: tudo bem com material de teste; com aluno real, avaliar
+   LGPD e termos antes.
+23. ⬜ **Tutor IA: exceção nomeada à decisão 12** (vale quando a Fase 24 for executada). O
+   job de ingestão baixa o PDF do R2 no servidor para extrair o texto — é o único caminho
+   autorizado a trazer bytes de mídia para o app, com teto de 30 MB por causa dos 1 GB de
+   RAM. Upload e leitura pelo aluno continuam como sempre.
 
 
 ## Pendências abertas
+
+- **Tutor IA: onde rodam o LLM e os embeddings em produção?** Não bloqueia o
+  desenvolvimento (Fases 23–26 rodam com DeepSeek + Ollama local), bloqueia publicar o
+  tutor. A máquina de produção (1 GB, já com Postgres e app) não aguenta modelo nenhum.
+  Caminhos: uma máquina com GPU ou bastante RAM rodando Ollama, acessível só pela rede
+  privada (o "LLM local"), ou APIs (DeepSeek no chat + uma API de embeddings). Os dois são
+  só troca de variável; trocar o modelo de embeddings reindexa sozinho (Fase 24).
 
 - **Produção: o que falta para o app funcionar de ponta a ponta.**
   1. **Rotar a senha do Neon** — ela foi exposta em texto. Trocar no painel e atualizar
@@ -1005,6 +1039,7 @@ Três provedores, porque cada peça tem uma exigência diferente:
 - [`handoffs/08-admin.md`](./handoffs/08-admin.md)
 - [`handoffs/09-billing.md`](./handoffs/09-billing.md)
 - [`handoffs/10-auth.md`](./handoffs/10-auth.md)
+- [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provas de runtime pendentes)
 - [`handoffs/15-apk-android.md`](./handoffs/15-apk-android.md) — em andamento
 - [`handoffs/composer-midia.md`](./handoffs/composer-midia.md) — composer, mídia e contas
   de teste (01/11/2026, commit `6616078`). **Leia antes da Fase 18**: é o "Contrato pro

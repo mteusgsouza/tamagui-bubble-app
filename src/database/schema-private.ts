@@ -1,6 +1,14 @@
-import { index, pgTable, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  customType,
+  foreignKey,
+  index,
+  pgTable,
+  uniqueIndex,
+  vector,
+} from 'drizzle-orm/pg-core'
 
-import { course, plan, subscription } from './schema-public'
+import { course, plan, subscription, tutorDocument } from './schema-public'
 
 import type { InferSelectModel } from 'drizzle-orm'
 
@@ -192,5 +200,52 @@ export const courseProviderPrice = pgTable(
   (table) => [
     uniqueIndex('courseProviderPrice_providerPriceId_uidx').on(table.providerPriceId),
     index('courseProviderPrice_courseId_provider_idx').on(table.courseId, table.provider),
+  ],
+)
+
+// --- tutor IA (Fase 23) ---
+
+/** `tsvector` não é tipo nativo do Drizzle. Só existe como coluna gerada, nunca escrita. */
+const tsvector = customType<{ data: string }>({
+  dataType: () => 'tsvector',
+})
+
+/** Dimensão do `bge-m3`. Trocar de modelo de embeddings com outra dimensão = migration. */
+export const TUTOR_EMBED_DIMENSIONS = 1024
+
+/**
+ * Um pedaço de material com o vetor dele. **Privada**: o servidor lê, a tela nunca.
+ *
+ * 🔴 `courseId` é redundante com o do documento **de propósito**: a FK composta
+ * `(documentId, courseId) → tutorDocument(id, courseId)` torna impossível um chunk dizer
+ * que é de outro curso, nem por bug de ingestão. A busca filtra por `courseId` direto.
+ *
+ * Sem índice HNSW na v1: um curso tem poucos milhares de chunks e o KNN exato por curso é
+ * rápido e tem recall perfeito (HNSW com filtro perde resultados sem `iterative_scan`).
+ */
+export const tutorChunk = pgTable(
+  'tutorChunk',
+  (t) => ({
+    id: t.bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    courseId: t.text('courseId').notNull(),
+    documentId: t.text('documentId').notNull(),
+    ordinal: t.integer('ordinal').notNull(),
+    page: t.integer('page'),
+    heading: t.text('heading'),
+    content: t.text('content').notNull(),
+    tokenCount: t.integer('tokenCount').notNull(),
+    embedding: vector('embedding', { dimensions: TUTOR_EMBED_DIMENSIONS }).notNull(),
+    embeddingModel: t.text('embeddingModel').notNull(),
+    tsv: tsvector('tsv').generatedAlwaysAs(sql`to_tsvector('portuguese', "content")`),
+  }),
+  (table) => [
+    foreignKey({
+      name: 'tutorChunk_document_course_fk',
+      columns: [table.documentId, table.courseId],
+      foreignColumns: [tutorDocument.id, tutorDocument.courseId],
+    }).onDelete('cascade'),
+    uniqueIndex('tutorChunk_documentId_ordinal_uidx').on(table.documentId, table.ordinal),
+    index('tutorChunk_courseId_idx').on(table.courseId),
+    index('tutorChunk_tsv_idx').using('gin', table.tsv),
   ],
 )

@@ -1,11 +1,14 @@
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   real,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
@@ -309,6 +312,10 @@ export const course = pgTable(
       .notNull()
       .default('all'),
     minLessons: integer('minLessons'),
+    // tutor IA (Fase 23): o curso escolhe o plano que abre o tutor. Ligar exige o plano —
+    // validado na escrita (Fase 24): `tutorEnabled` sem `tutorPlanId` não abre para ninguém
+    tutorEnabled: boolean('tutorEnabled').notNull().default(false),
+    tutorPlanId: text('tutorPlanId').references(() => plan.id),
     order: integer('order').notNull().default(0),
     createdAt: timestamp('createdAt', { mode: 'string' }).defaultNow().notNull(),
   },
@@ -445,4 +452,102 @@ export const certificate = pgTable(
     uniqueIndex('certificate_userId_courseId_uidx').on(table.userId, table.courseId),
     index('certificate_courseId_idx').on(table.courseId),
   ],
+)
+
+// --- tutor IA (Fases 23–26) ---
+//
+// 🔴 O risco central é vazamento entre cursos: o bot de um curso não pode responder com o
+// material de outro. `courseId` está em toda linha e `tutorChunk` (privada) o amarra ao
+// documento por FK composta `(documentId, courseId)`.
+
+/** Um material do tutor: PDF/TXT/MD enviado, ou o texto de uma aula (`lesson-body`). */
+export const tutorDocument = pgTable(
+  'tutorDocument',
+  {
+    id: text('id').primaryKey(), // 'tdoc-…'
+    courseId: text('courseId')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    lessonId: text('lessonId').references(() => lesson.id, { onDelete: 'cascade' }),
+    sourceType: text('sourceType', { enum: ['upload', 'lesson-body'] }).notNull(),
+    mediaId: text('mediaId').references(() => media.id, { onDelete: 'set null' }),
+    title: text('title').notNull(),
+    // o tutor pode esconder um material do bot sem apagá-lo
+    published: boolean('published').notNull().default(true),
+    status: text('status', { enum: ['pending', 'processing', 'ready', 'failed'] })
+      .notNull()
+      .default('pending'),
+    error: text('error'),
+    contentHash: text('contentHash'),
+    chunkCount: integer('chunkCount').notNull().default(0),
+    embeddingModel: text('embeddingModel'),
+    claimedAt: timestamp('claimedAt', { mode: 'string' }),
+    processedAt: timestamp('processedAt', { mode: 'string' }),
+    createdAt: timestamp('createdAt', { mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [
+    // alvo da FK composta de `tutorChunk`
+    unique('tutorDocument_id_courseId_uq').on(table.id, table.courseId),
+    uniqueIndex('tutorDocument_lessonId_uidx')
+      .on(table.lessonId)
+      .where(sql`${table.sourceType} = 'lesson-body'`),
+    index('tutorDocument_courseId_status_idx').on(table.courseId, table.status),
+    index('tutorDocument_mediaId_idx').on(table.mediaId),
+  ],
+)
+
+/** Conversa de um aluno com o tutor de **um** curso. */
+export const tutorThread = pgTable(
+  'tutorThread',
+  {
+    id: text('id').primaryKey(),
+    userId: text('userId')
+      .notNull()
+      .references(() => userPublic.id, { onDelete: 'cascade' }),
+    courseId: text('courseId')
+      .notNull()
+      .references(() => course.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    createdAt: timestamp('createdAt', { mode: 'string' }).defaultNow().notNull(),
+    updatedAt: timestamp('updatedAt', { mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('tutorThread_userId_courseId_updatedAt_idx').on(
+      table.userId,
+      table.courseId,
+      table.updatedAt,
+    ),
+    index('tutorThread_courseId_idx').on(table.courseId),
+  ],
+)
+
+export type TutorCitation = {
+  /** posição da fonte no prompt, o `[n]` do texto */
+  n: number
+  documentId: string
+  title: string
+  page: number | null
+  lessonId: string | null
+}
+
+export const tutorMessage = pgTable(
+  'tutorMessage',
+  {
+    id: text('id').primaryKey(),
+    threadId: text('threadId')
+      .notNull()
+      .references(() => tutorThread.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['user', 'assistant'] }).notNull(),
+    mode: text('mode', { enum: ['chat', 'summary'] })
+      .notNull()
+      .default('chat'),
+    content: text('content').notNull(),
+    citations: jsonb('citations').$type<TutorCitation[]>().notNull().default([]),
+    inputTokens: integer('inputTokens'),
+    outputTokens: integer('outputTokens'),
+    model: text('model'),
+    finishReason: text('finishReason'),
+    createdAt: timestamp('createdAt', { mode: 'string' }).defaultNow().notNull(),
+  },
+  (table) => [index('tutorMessage_threadId_createdAt_idx').on(table.threadId, table.createdAt)],
 )

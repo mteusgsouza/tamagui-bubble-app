@@ -10,6 +10,7 @@ import {
   postAccess,
   subscriberAccessAllows,
   tierAllows,
+  tutorAccess,
 } from '~/server/access/contentAccess'
 
 import type { Viewer } from '~/server/access/viewer'
@@ -352,5 +353,89 @@ describe('canSeeComment', () => {
     expect(canSeeComment(ESTRANHO, { deleted: false }, post())).toBe(false)
     expect(canSeeComment(ASSINANTE, { deleted: false }, post())).toBe(true)
     expect(canSeeComment(ESTRANHO, { deleted: false }, post({ visibility: 'public' }))).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Tutor IA (Fase 23): matrícula ativa E plano do tutor
+// ---------------------------------------------------------------------------
+
+describe('tutorAccess', () => {
+  /** o tutor exige o plano ANUAL; o curso em si abre com qualquer assinatura */
+  const tutorCourse = (over: Record<string, unknown> = {}) =>
+    ({
+      ...course(),
+      tutorEnabled: true,
+      tutorPlanId: ANUAL,
+      ...over,
+    }) as Parameters<typeof tutorAccess>[1]
+
+  const matriculado = new Set(['c1'])
+  const ninguem = new Set<string>()
+
+  it('dono e admin passam, inclusive com o tutor desligado e sem matrícula', () => {
+    const off = tutorCourse({ tutorEnabled: false, tutorPlanId: null })
+    expect(tutorAccess(DONO, off, ninguem)).toEqual({ allowed: true })
+    expect(tutorAccess(ADMIN, off, ninguem)).toEqual({ allowed: true })
+  })
+
+  it('tutor desligado nega a todos os demais, mesmo matriculado e com o plano', () => {
+    const r = tutorAccess(ASSINANTE_ANUAL, tutorCourse({ tutorEnabled: false }), matriculado)
+    expect(r).toEqual({ allowed: false, reason: 'tutor-disabled' })
+  })
+
+  it('ligado sem plano escolhido não abre para ninguém — falha para o lado que fecha', () => {
+    const r = tutorAccess(ASSINANTE_ANUAL, tutorCourse({ tutorPlanId: null }), matriculado)
+    expect(r).toEqual({ allowed: false, reason: 'tutor-disabled' })
+  })
+
+  it('matriculado COM o plano do tutor passa', () => {
+    expect(tutorAccess(ASSINANTE_ANUAL, tutorCourse(), matriculado)).toEqual({ allowed: true })
+  })
+
+  it('matriculado SEM o plano do tutor → needs-tutor-plan', () => {
+    // o mensal abre o curso, mas o tutor é do anual
+    expect(tutorAccess(ASSINANTE, tutorCourse(), matriculado)).toEqual({
+      allowed: false,
+      reason: 'needs-tutor-plan',
+    })
+  })
+
+  it('o plano do tutor SEM matrícula não abre — devolve o motivo do curso', () => {
+    // 🔴 o caso que justifica a regra: assinante do plano lendo, pelo bot, curso que não matriculou
+    expect(tutorAccess(ASSINANTE_ANUAL, tutorCourse(), ninguem)).toEqual({
+      allowed: false,
+      reason: 'needs-enrollment',
+    })
+  })
+
+  it('curso vendido à parte: o plano do tutor não compra o curso', () => {
+    const avulso = tutorCourse({ subscriberAccess: 'none' })
+    expect(tutorAccess(ASSINANTE_ANUAL, avulso, ninguem)).toEqual({
+      allowed: false,
+      reason: 'needs-purchase',
+    })
+  })
+
+  it('matrícula revogada (some do Set) fecha o tutor de novo', () => {
+    expect(tutorAccess(ASSINANTE_ANUAL, tutorCourse(), matriculado).allowed).toBe(true)
+    expect(tutorAccess(ASSINANTE_ANUAL, tutorCourse(), ninguem).allowed).toBe(false)
+  })
+
+  it('curso público sem o plano do tutor: abre o curso, não o tutor', () => {
+    const publico = tutorCourse({ visibility: 'public' })
+    expect(tutorAccess(ESTRANHO, publico, ninguem)).toEqual({
+      allowed: false,
+      reason: 'needs-tutor-plan',
+    })
+  })
+
+  it('curso despublicado nega ao aluno, mesmo com plano e matrícula', () => {
+    const r = tutorAccess(ASSINANTE_ANUAL, tutorCourse({ published: false }), matriculado)
+    expect(r.allowed).toBe(false)
+  })
+
+  it('assinar OUTRO criador não herda nada', () => {
+    expect(tutorAccess(ASSINA_OUTRO, tutorCourse(), matriculado).allowed).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 services:
   pgdb:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:pg17
     shm_size: 1g
     restart: always
     healthcheck:
@@ -56,5 +56,19 @@ services:
       - DATABASE_URL=postgresql://user:password@pgdb:5432/postgres
     command: node migrate-dist.js
 
+
+  # Embeddings do tutor IA (Fase 23): `bge-m3`, 1024 dimensões, multilíngue.
+  # Primeira vez: `docker compose exec ollama ollama pull bge-m3` (~1,2 GB, fica no volume).
+  # Alternativa válida: Ollama nativo no Windows (usa a GPU) — aí `TUTOR_EMBED_BASE_URL`
+  # deixa de ser `localhost:11434` se a WSL não enxergar o host; registre o que usar.
+  ollama:
+    image: ollama/ollama
+    restart: unless-stopped
+    ports:
+      - 11434:11434
+    volumes:
+      - ollama_models:/root/.ollama
+
 volumes:
   pgdb_data:
+  ollama_models:

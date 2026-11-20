@@ -85,7 +85,7 @@ helpers, rotas e tipos que a fase seguinte vai consumir).
 ### Sequência
 
 **A lista viva é o [`INDEX.md`](../INDEX.md)** — status, dependências e pré-requisito
-humano de cada fase, de 1 a 22. Esta seção tinha uma cópia da tabela até a fase 9, e a
+humano de cada fase, de 1 a 26. Esta seção tinha uma cópia da tabela até a fase 9, e a
 cópia envelheceu: mantê-la aqui garantia que uma das duas estivesse errada.
 
 ## Riscos conhecidos

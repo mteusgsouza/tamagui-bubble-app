@@ -39,7 +39,10 @@ services:
   # Sem `ports:` de propósito — o banco não vai para a internet. Para acessar da sua
   # máquina: `ssh -L 5433:localhost:5432` e `docker compose exec db psql -U bubble`.
   db:
-    image: postgres:17-alpine
+    # Imagem própria: `postgres:17-alpine` + pgvector (`postgres/Dockerfile`), para o tutor
+    # IA. Construída na máquina, no primeiro `up --build`.
+    build: ./postgres
+    image: bubble-postgres:17-pgvector
     restart: unless-stopped
     # o default de 64m estoura em query paralela
     shm_size: 128mb

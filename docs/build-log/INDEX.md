@@ -6,8 +6,9 @@ limpo; o handoff é a única ponte entre eles.
 As fases 2–10 construíram a fundação (schema, sync, mídia, feed, cursos, admin, auth) e
 estão fechadas. As **11–17** levam o produto a faturar e a ser publicável — planejadas em
 12/09/2026. As **18–22** fazem o curso virar produto (aula com vídeo, matrícula, venda
-avulsa, certificado, aviso) — planejadas em 01/11/2026. Cada bloco saiu de uma varredura
-do código contra este build log.
+avulsa, certificado, aviso) — planejadas em 01/11/2026. As **23–26** dão a cada curso um
+**tutor IA** que só conhece o material daquele curso — planejadas em 18/11/2026. Cada
+bloco saiu de uma varredura do código contra este build log.
 
 ## Se você é o agente da vez, leia nesta ordem
 
@@ -45,8 +46,35 @@ handoff anterior ficou incompleto — registre isso no seu.
 | ✅ | **20 — Curso avulso** | [plano](./plan/20-curso-avulso.md) | [handoff](./handoffs/20-curso-avulso.md) | ⚠️ Stripe (a mesma conta da 11) |
 | ✅ | **21 — Certificado de conclusão** | [plano](./plan/21-certificado.md) | — | [handoff](./handoffs/21-certificado.md) |
 | 🟡 | **22 — Aviso de conteúdo novo** (e-mail ✅, push ⬜) | [plano](./plan/22-aviso-de-conteudo-novo.md) | [handoff](./handoffs/22-aviso-de-conteudo-novo.md) | ⚠️ provedor de e-mail · projeto Firebase (push Android, gratuito) |
+| 🟡 | **23 — Tutor IA: fundação** (pgvector, schema, gate, provedores) — código ✅, provas de runtime ⬜ | [plano](./plan/23-tutor-fundacao.md) | [handoff](./handoffs/23-tutor-fundacao.md) | ⚠️ chave DeepSeek (teste) · Ollama com `bge-m3` · `bun backend:clean` (pg17) |
+| ⬜ | **24 — Tutor IA: ingestão** (PDF/TXT/MD + texto das aulas) | [plano](./plan/24-tutor-ingestao.md) | — | — |
+| ⬜ | **25 — Tutor IA: chat no servidor** (busca, prompt, rotas) | [plano](./plan/25-tutor-chat-servidor.md) | — | — |
+| ⬜ | **26 — Tutor IA: tela do aluno** | [plano](./plan/26-tutor-tela-do-aluno.md) | — | — |
 
 ✅ concluída · ⬜ pendente · ⏭️ pulada
+
+## Fases 23–26 — o tutor IA por curso
+
+Planejadas em 18/11/2026. O aluno com o plano escolhido para o tutor daquele curso (e
+matriculado nele) conversa com um assistente que responde **só** com base no material do
+curso: tira dúvida, resume aula ou documento, acha referência (documento + página ou
+aula).
+
+| | |
+|---|---|
+| 23 | pgvector em dev e produção, tabelas do tutor, `tutorAccess` puro, adaptadores de LLM e embeddings |
+| 24 | o tutor sobe PDF/TXT/MD, o texto da aula entra sozinho, tudo vira chunk com embedding |
+| 25 | busca híbrida presa ao curso, prompt com fontes [n], rotas em streaming, **teste do canário** |
+| 26 | a tela: conversa, fontes clicáveis, resumir, referências, CTA do plano |
+
+**Em série: 23 → 24 → 25 → 26.** Nenhuma depende das 14–17 nem da 20–22; o bloco pode
+andar em paralelo a elas. 🔴 O requisito que atravessa as quatro é o **isolamento entre
+cursos** — as seis camadas estão no plano da 23 e valem para todas.
+
+LLM: DeepSeek para testar, LLM local como destino, pelo protocolo compatível com OpenAI.
+Embeddings: Ollama com `bge-m3`. **Onde o modelo roda em produção ainda não foi
+decidido** (a máquina de 1 GB não aguenta modelo nenhum) — está nas pendências do
+`STATE`.
 
 ## Fases 18–22 — o curso vira produto
 

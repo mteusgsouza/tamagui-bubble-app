@@ -198,6 +198,55 @@ export function courseAccess(
   return enrolled.has(course.id) ? ALLOWED : denyCourse(viewer, course)
 }
 
+// ---------------------------------------------------------------------------
+// Tutor IA (Fase 23)
+// ---------------------------------------------------------------------------
+
+/**
+ * Motivos do tutor. **Tipo à parte de `LockReason` de propósito**: `LockReason` é o que o
+ * DTO de post e de curso carrega até a tela, e estes dois motivos nunca saem de lá — só a
+ * rota do tutor os devolve. Alargar `LockReason` obrigaria cada `switch` de card e de
+ * detalhe a tratar um caso impossível.
+ */
+export type TutorLockReason = LockReason | 'tutor-disabled' | 'needs-tutor-plan'
+
+export type TutorAccess = { allowed: true } | { allowed: false; reason: TutorLockReason }
+
+/** O curso com as duas colunas do tutor (`course.tutorEnabled`, `course.tutorPlanId`). */
+export type TutorCourseRow = CourseRow & {
+  tutorEnabled: boolean
+  tutorPlanId: string | null
+}
+
+/**
+ * O tutor abre para quem tem **matrícula ativa no curso E assinatura ativa do plano do
+ * tutor** (decisão 21 do `STATE`). Dono e admin passam sempre — é como o criador testa o
+ * próprio bot, mesmo com o tutor desligado.
+ *
+ * 🔴 **A matrícula não é opcional, e chamamos `courseAccess` em vez de copiá-lo.** Sem
+ * ela, um assinante do plano do tutor leria pelo bot um curso vendido à parte
+ * (`subscriberAccess = 'none'`) que ele não comprou. O tutor nunca abre mais do que
+ * `courseAccess` já abre — e herda de graça qualquer regra futura dele.
+ *
+ * `tutorEnabled` ligado **sem** `tutorPlanId` não abre para ninguém (exceto dono/admin):
+ * é configuração pela metade, e a falha tem que ser para o lado que fecha.
+ */
+export function tutorAccess(
+  viewer: Viewer,
+  course: TutorCourseRow,
+  enrolled: ReadonlySet<string>,
+): TutorAccess {
+  if (isPrivileged(viewer, course)) return ALLOWED
+  if (!course.tutorEnabled || !course.tutorPlanId) {
+    return { allowed: false, reason: 'tutor-disabled' }
+  }
+  const base = courseAccess(viewer, course, enrolled)
+  if (!base.allowed) return base
+  return viewer.plans.has(`${course.feedOwnerId}:${course.tutorPlanId}`)
+    ? ALLOWED
+    : { allowed: false, reason: 'needs-tutor-plan' }
+}
+
 export type LessonRow = { published: boolean; freePreview: boolean }
 
 /**
