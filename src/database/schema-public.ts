@@ -121,7 +121,7 @@ export const media = pgTable(
     // still frame for video/audio, uploaded as its own object
     posterKey: text('posterKey'),
     mime: text('mime').notNull(),
-    kind: text('kind', { enum: ['photo', 'video', 'audio'] }).notNull(),
+    kind: text('kind', { enum: ['photo', 'video', 'audio', 'document'] }).notNull(),
     // int4 caps a single file at ~2.1 GB, far above the app-level upload limit
     sizeBytes: integer('sizeBytes').notNull().default(0),
     durationSec: integer('durationSec'),

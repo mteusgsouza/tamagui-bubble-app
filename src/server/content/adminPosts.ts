@@ -310,6 +310,23 @@ export async function attachMedia(
   if (!requireContentAdmin(viewer)) return forbidden()
 
   const db = getDb()
+
+  // 🔴 documento (PDF/TXT/MD) é material do tutor IA, não mídia de feed: o post não sabe
+  // renderizá-lo, e o card diria "foto" sobre um PDF
+  const [attached] = await db
+    .select({ kind: media.kind })
+    .from(media)
+    .where(eq(media.id, args.mediaId))
+    .limit(1)
+  if (attached?.kind === 'document') {
+    return {
+      ok: false,
+      status: 422,
+      code: 'document-not-attachable',
+      message: 'Documento é material do tutor, não cabe num post.',
+    }
+  }
+
   const id = crypto.randomUUID()
 
   const [row] = await db

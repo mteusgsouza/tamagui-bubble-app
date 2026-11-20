@@ -27,10 +27,14 @@ describe('kindForMime', () => {
     expect(kindForMime('image/png')).toBe('photo')
     expect(kindForMime('video/quicktime')).toBe('video')
     expect(kindForMime('audio/mpeg')).toBe('audio')
+    expect(kindForMime('application/pdf')).toBe('document')
+    expect(kindForMime('text/plain')).toBe('document')
+    expect(kindForMime('text/markdown')).toBe('document')
   })
 
   test('mime fora da allowlist não vira kind nenhum', () => {
-    expect(kindForMime('application/pdf')).toBeNull()
+    expect(kindForMime('application/msword')).toBeNull()
+    expect(kindForMime('text/html')).toBeNull()
     expect(kindForMime('image/tiff')).toBeNull()
     expect(kindForMime('')).toBeNull()
   })
@@ -45,6 +49,12 @@ describe('isAllowedMime', () => {
     // é o caso que impede subir vídeo assinando a URL como foto
     expect(isAllowedMime('photo', 'video/mp4')).toBe(false)
     expect(isAllowedMime('video', 'video/mp4')).toBe(true)
+    // 🔴 PDF vale só como documento: nunca como foto, vídeo ou áudio
+    for (const kind of ['photo', 'video', 'audio'] as const) {
+      expect(isAllowedMime(kind, 'application/pdf')).toBe(false)
+    }
+    expect(isAllowedMime('document', 'application/pdf')).toBe(true)
+    expect(isAllowedMime('document', 'image/png')).toBe(false)
   })
 })
 

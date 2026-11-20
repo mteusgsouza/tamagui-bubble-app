@@ -16,6 +16,7 @@ import type {
   PostDTO,
 } from '~/server/content/dto'
 import type { AdminPostDTO } from '~/server/content/adminPosts'
+import type { TutorAdminDTO } from '~/server/tutor/documents'
 
 type Init = { signal?: AbortSignal }
 
@@ -142,6 +143,12 @@ export const getAdminEnrollments = (courseId: string, init?: Init) =>
 
 export const adminEnrollments = <T = { ok: true }>(body: Record<string, unknown>) =>
   post<T>('/admin/enrollments', body)
+
+export const getAdminTutor = (courseId: string, init?: Init) =>
+  apiFetch<{ tutor: TutorAdminDTO }>(`/admin/tutor/${encodeURIComponent(courseId)}`, init)
+
+export const adminTutor = <T = { ok: true }>(courseId: string, body: Record<string, unknown>) =>
+  post<T>(`/admin/tutor/${encodeURIComponent(courseId)}`, body)
 
 export const getAdminPlans = (init?: Init) =>
   apiFetch<{ plans: PlanDTO[] }>('/admin/plans', init)

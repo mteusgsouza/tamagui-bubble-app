@@ -7,12 +7,14 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import { getDb } from '~/database'
-import { course, courseModule, lesson } from '~/database/schema-public'
+import { course, courseModule, lesson, media } from '~/database/schema-public'
 import { sequenceLessons } from '~/features/admin/lessonOrder'
 import { loadCourses } from '~/server/content/courses'
 import { requireContentAdmin } from '~/server/access/viewer'
 import { isUniqueViolation } from '~/server/api/pgError'
 import { nowIso } from '~/server/api/serialize'
+import { triggerTutorIngest } from '~/server/tutor/ingest/job'
+import { syncLessonTutorDocument } from '~/server/tutor/documents'
 
 import type { CourseDTO } from './dto'
 import type { SubscriberAccess } from '~/server/access/contentAccess'
@@ -366,17 +368,27 @@ export async function addLesson(
 
   const db = getDb()
   const id = crypto.randomUUID()
-  await db.insert(lesson).values({
-    id,
-    courseId: args.courseId,
-    moduleId: args.moduleId ?? null,
-    title: args.title,
-    published: false,
-    freePreview: false,
-    // ordem global no curso, como a tela fazia com `totalLessons`
-    order: sql`(select coalesce(max("order"), -1) + 1 from "lesson" where "courseId" = ${args.courseId})`,
-    createdAt: nowIso(),
+  await db.transaction(async (tx) => {
+    await tx.insert(lesson).values({
+      id,
+      courseId: args.courseId,
+      moduleId: args.moduleId ?? null,
+      title: args.title,
+      published: false,
+      freePreview: false,
+      // ordem global no curso, como a tela fazia com `totalLessons`
+      order: sql`(select coalesce(max("order"), -1) + 1 from "lesson" where "courseId" = ${args.courseId})`,
+      createdAt: nowIso(),
+    })
+    // tutor IA (Fase 24): a aula nasce com o documento dela, se o curso tem tutor
+    await syncLessonTutorDocument(tx, {
+      id,
+      courseId: args.courseId,
+      title: args.title,
+      body: null,
+    })
   })
+  triggerTutorIngest()
   return { ok: true, lessonId: id }
 }
 
@@ -412,7 +424,24 @@ export async function updateLesson(
   }
 
   const db = getDb()
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    // 🔴 documento (PDF/TXT/MD) é material do tutor; a aula toca vídeo, áudio ou foto
+    if (args.mediaId) {
+      const [attached] = await tx
+        .select({ kind: media.kind })
+        .from(media)
+        .where(eq(media.id, args.mediaId))
+        .limit(1)
+      if (attached?.kind === 'document') {
+        return {
+          ok: false as const,
+          status: 422,
+          code: 'document-not-attachable',
+          message: 'Documento é material do tutor, não cabe como mídia da aula.',
+        }
+      }
+    }
+
     const [current] = await tx
       .select({ courseId: lesson.courseId, moduleId: lesson.moduleId })
       .from(lesson)
@@ -449,8 +478,28 @@ export async function updateLesson(
     await tx.update(lesson).set(patch).where(eq(lesson.id, args.lessonId))
     if (moving) await resequenceLessons(tx, current.courseId)
 
+    // tutor IA (Fase 24): título ou texto mudou → o documento da aula acompanha. O hash
+    // decide se reindexa: salvar sem mudar o texto não gasta embedding
+    if (args.title !== undefined || args.body !== undefined) {
+      const [saved] = await tx
+        .select({ title: lesson.title, body: lesson.body })
+        .from(lesson)
+        .where(eq(lesson.id, args.lessonId))
+        .limit(1)
+      if (saved) {
+        await syncLessonTutorDocument(tx, {
+          id: args.lessonId,
+          courseId: current.courseId,
+          title: saved.title,
+          body: saved.body,
+        })
+      }
+    }
+
     return { ok: true as const, lessonId: args.lessonId }
   })
+  if (result.ok && (args.title !== undefined || args.body !== undefined)) triggerTutorIngest()
+  return result
 }
 
 export async function removeLesson(

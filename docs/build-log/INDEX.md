@@ -47,7 +47,7 @@ handoff anterior ficou incompleto — registre isso no seu.
 | ✅ | **21 — Certificado de conclusão** | [plano](./plan/21-certificado.md) | — | [handoff](./handoffs/21-certificado.md) |
 | 🟡 | **22 — Aviso de conteúdo novo** (e-mail ✅, push ⬜) | [plano](./plan/22-aviso-de-conteudo-novo.md) | [handoff](./handoffs/22-aviso-de-conteudo-novo.md) | ⚠️ provedor de e-mail · projeto Firebase (push Android, gratuito) |
 | 🟡 | **23 — Tutor IA: fundação** (pgvector, schema, gate, provedores) — código ✅, provas de runtime ⬜ | [plano](./plan/23-tutor-fundacao.md) | [handoff](./handoffs/23-tutor-fundacao.md) | ⚠️ chave DeepSeek (teste) · Ollama com `bge-m3` · `bun backend:clean` (pg17) |
-| ⬜ | **24 — Tutor IA: ingestão** (PDF/TXT/MD + texto das aulas) | [plano](./plan/24-tutor-ingestao.md) | — | — |
+| 🟡 | **24 — Tutor IA: ingestão** (PDF/TXT/MD + texto das aulas) — código ✅, provas de runtime ⬜ | [plano](./plan/24-tutor-ingestao.md) | [handoff](./handoffs/24-tutor-ingestao.md) | — |
 | ⬜ | **25 — Tutor IA: chat no servidor** (busca, prompt, rotas) | [plano](./plan/25-tutor-chat-servidor.md) | — | — |
 | ⬜ | **26 — Tutor IA: tela do aluno** | [plano](./plan/26-tutor-tela-do-aluno.md) | — | — |
 

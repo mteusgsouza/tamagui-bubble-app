@@ -4,7 +4,7 @@
 
 import type { MediaKind } from '~/data/enums'
 
-export const MEDIA_KINDS = ['photo', 'video', 'audio'] as const
+export const MEDIA_KINDS = ['photo', 'video', 'audio', 'document'] as const
 
 // `media.sizeBytes` é `int4` no Postgres: teto absoluto de ~2,1 GB por arquivo.
 // Estes limites ficam bem abaixo disso de propósito — o upload é um PUT único, sem
@@ -13,6 +13,9 @@ export const MAX_UPLOAD_BYTES: Record<MediaKind, number> = {
   photo: 25 * 1024 * 1024, //  25 MB
   audio: 200 * 1024 * 1024, // 200 MB
   video: 1024 * 1024 * 1024, //  1 GB
+  // material do tutor IA. O teto é de RAM, não de disco: o job de ingestão baixa o arquivo
+  // inteiro para dentro do processo (exceção à decisão 12) numa máquina de 1 GB
+  document: 30 * 1024 * 1024, //  30 MB
 }
 
 /** Teto global — usado pela validação genérica antes de saber o `kind`. */
@@ -24,6 +27,7 @@ export const ALLOWED_MIME: Record<MediaKind, readonly string[]> = {
   photo: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
   video: ['video/mp4', 'video/quicktime', 'video/webm'],
   audio: ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/webm'],
+  document: ['application/pdf', 'text/plain', 'text/markdown'],
 }
 
 const EXTENSION_BY_MIME: Record<string, string> = {
@@ -41,6 +45,9 @@ const EXTENSION_BY_MIME: Record<string, string> = {
   'audio/ogg': 'ogg',
   'audio/wav': 'wav',
   'audio/webm': 'weba',
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  'text/markdown': 'md',
 }
 
 /**

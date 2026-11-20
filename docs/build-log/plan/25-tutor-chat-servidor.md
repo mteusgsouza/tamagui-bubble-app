@@ -128,6 +128,11 @@ que coube e **a resposta diz o que ficou de fora** (nunca truncar em silêncio).
 7. `bun check types` limpo · `bun test:unit` passando
 8. **Comitar a versão funcionando**, com "Conhecido e NÃO resolvido"
 
+> **Do handoff da 24:** considere só documento `ready` **e** com `embeddingModel = TUTOR_EMBED_MODEL`
+> (há uma janela entre trocar o modelo e o job reindexar); `page` é `null` para TXT, MD e aula —
+> a citação cai para o título; a visibilidade junta `lesson` e exige `lesson.published` para
+> documento `lesson-body`.
+
 ## Contrato pro próximo (Fase 26)
 
 O formato dos eventos SSE, os DTOs de thread, mensagem e citação, e os motivos que a

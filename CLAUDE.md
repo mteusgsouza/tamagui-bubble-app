@@ -42,6 +42,15 @@ feed e os cursos quebraram **para todos** até a migration rodar à mão.
 O projeto vive em `F:\apps\bubble-app\mobile-bubble-app` e **roda da WSL**
 (`/mnt/f/apps/bubble-app/mobile-bubble-app`). Portas: app **8081**, Postgres **5533**.
 
+🔴 **`bun` é sempre o da WSL — nunca o do Windows.** Os binários nativos instalados
+(`esbuild`, `rolldown`, `oxlint`...) são de Linux, então `bun install`, `bun test:unit`,
+`drizzle-kit`, scripts e build só funcionam de lá. Do Windows/Git Bash, chame
+`wsl.exe -d Ubuntu-22.04 -- bash -c 'cd /mnt/f/apps/bubble-app/mobile-bubble-app && PATH="/home/mateus/.bun/bin:/usr/local/bin:/usr/bin:/bin" bun <comando>'`
+(o `PATH` é obrigatório: o `bun` chama `bun` por dentro). Só o `tsc` puro roda no
+Windows: `node ./node_modules/typescript/lib/tsc.js --noEmit -p tsconfig.json`.
+Agente pode rodar `bun install` por esse caminho; o que continua a cargo do usuário é
+subir o `bun dev` e o build nativo.
+
 ```bash
 bun backend    # docker: pgdb + migrate
 bun dev        # app em :8081
@@ -76,7 +85,7 @@ curl -s "http://localhost:8081/src/features/app/AppNav.tsx" | grep -c AppBottomB
 | `bun check types` | typecheck. **`bun check` sozinho não roda nada**, e todo `bun check <x>` **sai com 0 mesmo falhando** — leia a saída, não o código |
 | `bun check native-bundle` | bundle Android de release + Hermes, ~2 min. **Antes de todo build nativo** — pega em 2 min o que o EAS leva 30 para recusar |
 | `eas build -p android --profile preview` | APK. Servidor e criador vêm do `eas.json` → `release-base`; o `app.config.ts` recusa sem eles |
-| `bun test:unit` | 223 testes |
+| `bun test:unit` | 305 testes |
 | `bun run:dev scripts/x.ts` | script com env. **Sem um segundo `bun`** — `bun run:dev` já embute |
 | `bun env:update` | propaga o bloco `env` do package.json |
 | ~~`bun check lint`~~ | **quebrado**: `panic: unknown rule` (versão do oxlint-tsgolint no starter) |
@@ -116,7 +125,9 @@ role dele no banco é `user`: quem abre o `/admin` para ele é o `MASTER_USER_ID
 4. **Cor da marca é token** (`$accent*`, `$accentBackground`/`$accentColor`). Hex dentro
    de componente é bug — ver `src/tamagui/brandAccent.ts`.
 5. **Bytes de mídia não passam pelo servidor do app**: PUT direto no R2 com URL assinada,
-   leitura por 302. A tela nunca monta URL de R2.
+   leitura por 302. A tela nunca monta URL de R2. **Única exceção nomeada:** o job de
+   ingestão do tutor (`src/server/tutor/ingest/job.ts`) baixa o PDF para extrair o texto
+   (teto de 30 MB, um por vez).
 6. **Uma variável de ambiente mora em UM arquivo só.** Os três carregadores (bun, vxrn,
    dotenvx) discordam da ordem, então chave repetida resolve diferente conforme o
    comando. Mapa completo em `.env.local.example`.

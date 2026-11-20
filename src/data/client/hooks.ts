@@ -236,6 +236,30 @@ export function useAdminEnrollments(courseId: string) {
   })
 }
 
+/**
+ * Config e materiais do tutor de um curso.
+ *
+ * Enquanto houver material `pending`/`processing` a lista se atualiza sozinha a cada 3 s —
+ * é como o criador vê o PDF virar `ready`. Para quando não há mais nada pendente. Spinner só
+ * com `isPending` (invariante 10): o refetch por intervalo nunca aparece na tela.
+ */
+export function useAdminTutor(courseId: string) {
+  const { userId, keys } = useKeys()
+
+  return useQuery({
+    queryKey: keys.admin.tutor(courseId),
+    enabled: Boolean(userId && courseId),
+    staleTime: STALE.admin,
+    queryFn: ({ signal }) => api.getAdminTutor(courseId, { signal }),
+    refetchInterval: (query) =>
+      query.state.data?.tutor.documents.some(
+        (d) => d.status === 'pending' || d.status === 'processing',
+      )
+        ? 3_000
+        : false,
+  })
+}
+
 export function useAdminPlans() {
   const { userId, keys } = useKeys()
 

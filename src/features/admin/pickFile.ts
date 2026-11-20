@@ -14,6 +14,8 @@ const ACCEPT_BY_KIND: Record<PickKind, string> = {
   photo: 'image/jpeg,image/png,image/webp,image/avif,image/gif',
   video: 'video/mp4,video/quicktime,video/webm',
   audio: 'audio/mpeg,audio/mp4,audio/aac,audio/ogg,audio/wav',
+  // as extensões entram porque o navegador, no Windows, entrega `.md` sem tipo nenhum
+  document: 'application/pdf,text/plain,text/markdown,.pdf,.txt,.md',
   any: 'image/*,video/*,audio/*',
 }
 
@@ -123,6 +125,20 @@ async function measureAudio(blob: Blob) {
 }
 
 /**
+ * `File.type` vem vazio para `.md` em boa parte dos navegadores/sistemas. Só os três
+ * formatos de documento são deduzidos pela extensão — o resto segue sem mime e é recusado
+ * pelo `useMediaUpload` com mensagem própria.
+ */
+const DOCUMENT_MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  md: 'text/markdown',
+}
+
+export const mimeFromExtension = (name: string) =>
+  DOCUMENT_MIME_BY_EXTENSION[name.split('.').pop()?.toLowerCase() ?? ''] ?? ''
+
+/**
  * Um `File` do navegador, medido, no formato que o upload consome.
  *
  * Exportado para dar prova: medir depende de `createImageBitmap`, `<video>` e
@@ -131,7 +147,7 @@ async function measureAudio(blob: Blob) {
  * honesta de verificar a medição, e é ela que decide se a foto nasce com dimensão.
  */
 export async function describePicked(file: File): Promise<PickedFile> {
-  const mime = file.type || ''
+  const mime = file.type || mimeFromExtension(file.name)
   const base: PickedFile = { blob: file, mime, name: file.name }
 
   if (mime.startsWith('image/')) {

@@ -6,6 +6,7 @@ import { MASTER_USER_ID } from '~/constants/creator'
 import { AdminSection } from '~/features/admin/AdminShell'
 import { CourseCurriculumEditor } from '~/features/admin/CourseCurriculumEditor'
 import { CourseEnrollments } from '~/features/admin/CourseEnrollments'
+import { CourseTutor } from '~/features/admin/CourseTutor'
 import { OptionRow, TextField } from '~/features/admin/fields'
 import { formatPriceInput, parsePriceInput } from '~/features/admin/planForm'
 import { LessonMediaField } from '~/features/admin/LessonMediaField'
@@ -375,6 +376,8 @@ export const AdminCourseEditPage = memo(() => {
           ) : null}
         </YStack>
       </AdminSection>
+
+      {exists ? <CourseTutor courseId={courseId!} /> : null}
 
       {exists ? <CourseEnrollments courseId={courseId!} /> : null}
 

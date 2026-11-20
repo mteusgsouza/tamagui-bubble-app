@@ -12,7 +12,7 @@
 // origem, antes de qualquer byte subir.
 
 /** O que o seletor aceita. `any` = o primeiro arquivo decide o tipo do post. */
-export type PickKind = 'photo' | 'video' | 'audio' | 'any'
+export type PickKind = 'photo' | 'video' | 'audio' | 'document' | 'any'
 
 export type PickedFile = {
   /** os bytes, que é o que o `useMediaUpload` consome */

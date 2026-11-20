@@ -28,6 +28,7 @@ export const qk = (userId: string) => ({
     plans: () => ['u', userId, 'admin', 'plans'] as const,
     enrollments: (courseId: string) =>
       ['u', userId, 'admin', 'enrollments', courseId] as const,
+    tutor: (courseId: string) => ['u', userId, 'admin', 'tutor', courseId] as const,
   },
 })
 

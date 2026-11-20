@@ -12,7 +12,7 @@
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
 | Próxima fase | **Fase 14 — E-mail transacional** (o transporte de 22 é mínimo) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
-| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 está escrita (20/11/2026), faltam as provas de runtime** ([handoff](./handoffs/23-tutor-fundacao.md)); 24–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
+| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 e a 24 estão escritas (20/11/2026), faltam as provas de runtime** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md)); 25–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
 | Fase 1 (Repositório) | ⏭️ **pulada por decisão do usuário** — ver "Pendências" |
 | Em andamento | **APK Android** (Fase 15, item 4): abre desde o build `e1522615`; faltam a tela inicial sem sessão e o login com Google — [handoff](./handoffs/15-apk-android.md) |
@@ -22,6 +22,16 @@ contra este arquivo. Caminho crítico: 11 (gateway) → 12 (o post pago passa a 
 quem não assina) → 13 (telas de assinar e de assinatura). **Até o fim da 13 não existe
 como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão no
 [`INDEX.md`](./INDEX.md).
+
+Estado real da Fase 24:
+
+- ✅ **mídia `document`** (PDF/TXT/MD, 30 MB); pipeline `extract` → `chunk` → `embed` → transação, com `unpdf`; job que reivindica um por vez, retoma `processing` velho e reindexa por troca de modelo
+- ✅ a aula vira documento sozinha **se o curso tem tutor ligado** (hash de título + corpo; salvar sem mudar não reindexa); ligar o tutor faz o backfill
+- ✅ admin: seção **Tutor IA** na tela do curso, rota `/api/admin/tutor/<courseId>`, cron `tutor-ingest`; ligar sem plano é recusado pelo servidor
+- ✅ **305 testes** (+22); tsc limpo, incluindo `scripts/`
+- 🔴 **Nada rodou em runtime**: o `tutor-ingest-smoke.ts` (20 verificações) nunca foi executado, o upload pelo navegador nunca foi clicado e o `unpdf` só foi exercido nos caminhos de erro e de TXT/MD
+- 🔴 o Docker Desktop não subiu o engine quando tentei abrir (20/11/2026) — provavelmente espera um clique
+- ⚠️ cron de ingestão sem agendador; falha transitória do Ollama vira `failed` (reprocessar à mão)
 
 Estado real da Fase 23:
 
@@ -921,10 +931,11 @@ Três provedores, porque cada peça tem uma exigência diferente:
    `TUTOR_LLM_*` / `TUTOR_EMBED_*`. ⚠️ Com a DeepSeek, material do curso e perguntas de
    aluno saem para um terceiro: tudo bem com material de teste; com aluno real, avaliar
    LGPD e termos antes.
-23. ⬜ **Tutor IA: exceção nomeada à decisão 12** (vale quando a Fase 24 for executada). O
-   job de ingestão baixa o PDF do R2 no servidor para extrair o texto — é o único caminho
-   autorizado a trazer bytes de mídia para o app, com teto de 30 MB por causa dos 1 GB de
-   RAM. Upload e leitura pelo aluno continuam como sempre.
+23. ✅ **Tutor IA: exceção nomeada à decisão 12** (em vigor desde a Fase 24, 20/11/2026). O
+   job de ingestão (`src/server/tutor/ingest/job.ts`) baixa o PDF do R2 no servidor para
+   extrair o texto — é o único caminho autorizado a trazer bytes de mídia para o app, com
+   teto de 30 MB por causa dos 1 GB de RAM e um documento por vez. Upload e leitura pelo
+   aluno continuam como sempre.
 
 
 ## Pendências abertas
@@ -1039,6 +1050,7 @@ Três provedores, porque cada peça tem uma exigência diferente:
 - [`handoffs/08-admin.md`](./handoffs/08-admin.md)
 - [`handoffs/09-billing.md`](./handoffs/09-billing.md)
 - [`handoffs/10-auth.md`](./handoffs/10-auth.md)
+- [`handoffs/24-tutor-ingestao.md`](./handoffs/24-tutor-ingestao.md) — tutor IA, ingestão (20/11/2026; provas de runtime pendentes)
 - [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provas de runtime pendentes)
 - [`handoffs/15-apk-android.md`](./handoffs/15-apk-android.md) — em andamento
 - [`handoffs/composer-midia.md`](./handoffs/composer-midia.md) — composer, mídia e contas
