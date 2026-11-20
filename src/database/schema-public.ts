@@ -528,6 +528,10 @@ export type TutorCitation = {
   title: string
   page: number | null
   lessonId: string | null
+  /** trecho da fonte, para a tela mostrar de onde veio */
+  snippet: string
+  /** o texto da resposta citou este `[n]`? Fonte consultada e não citada também é devolvida */
+  cited: boolean
 }
 
 export const tutorMessage = pgTable(

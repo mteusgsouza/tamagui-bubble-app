@@ -1,5 +1,31 @@
 # Fase 26 — Tutor IA: tela do aluno
 
+> **Correções da Fase 25 (20/11/2026)** — leia o [handoff 25](../handoffs/25-tutor-chat-servidor.md),
+> seção "Contrato pro próximo", antes de tudo. O que muda aqui:
+>
+> 1. **O servidor já está pronto e provado**; esta fase é só cliente + dois acréscimos pequenos de servidor (3 e 4).
+> 2. **Formato do SSE**: frames `data: {json}` com `type` = `meta` · `delta` · `citations` · `done` · `error` (sem
+>    `event:`). O tipo é `TutorEvent` (`src/server/tutor/chat.ts`) — importe o tipo, não redeclare. O parser do
+>    cliente tem de juntar frame partido entre chunks (separador `\n\n`).
+> 3. 🔴 **Falta o estado do tutor no DTO do curso.** Hoje só a rota do tutor sabe se o aluno pode (responde 403
+>    com `code` = `TutorLockReason`). O botão "Tutor do curso" precisa do estado **antes** de abrir:
+>    acrescentar `tutor: { enabled, allowed, lockReason? }` ao DTO de `src/server/content/courses.ts`
+>    (`tutorAccess` já existe; `loadEnrolledCourseIds` já é chamado ali — zero query nova) e ao `lesson`.
+>    Lembrar: `bun zero:generate` não existe mais; o DTO é TypeScript.
+> 4. 🔴 **Falta a rota dos materiais resumíveis.** `POST messages` com `mode: 'summary'` exige
+>    `target: { type: 'lesson' | 'document', id }`, e o aluno não conhece `documentId`. Acrescentar
+>    `GET /api/tutor/<courseId>/materials` → documentos `ready` + `published` do curso (`id`, `title`; sem
+>    `lesson-body`, que já é a aula), passando por `authorizeTutor` como as demais.
+> 5. **Cota**: o 429 não traz "quando volta"; a janela é móvel de 24 h. A frase da tela é "amanhã", não um horário.
+> 6. **Citação**: o tipo `TutorCitation` agora tem `snippet` e `cited`. Mostre **todas** as fontes consultadas, e
+>    destaque as `cited: true`; `[n]` no texto sem fonte correspondente não vira marcador. `page` é `null` em
+>    TXT/MD/aula (cai para o título). `lessonId` ≠ `null` → abre a aula.
+> 7. **`noAnswer: true`** no `done` = resposta pronta "não encontrei" (sem fontes, LLM não chamado).
+> 8. **O stream nunca foi lido por navegador, Caddy nem `expo/fetch`** — esta fase é a primeira a provar. Se o
+>    navegador acumular o corpo, é a hora de descobrir (plano B: JSON no fim).
+> 9. Ambiente de teste: o Assinante já está matriculado em `curso-aquisicao` (tutor ligado, plano Mensal, 5
+>    aulas indexadas). `scripts/helpers/dev-restart.sh` reinicia o dev server (rota nova exige reinício).
+
 **Status:** ⬜ pendente · **Pré-requisito humano:** — (build nativo novo só para provar no
 celular) · **Depende de:** 25 (rotas e contrato SSE)
 

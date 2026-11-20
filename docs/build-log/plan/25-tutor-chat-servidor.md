@@ -1,6 +1,6 @@
 # Fase 25 — Tutor IA: chat no servidor (busca, prompt, rotas)
 
-**Status:** ⬜ pendente · **Pré-requisito humano:** chave DeepSeek e Ollama (os da 23) ·
+**Status:** ✅ entregue em 20/11/2026 — ver o [handoff](../handoffs/25-tutor-chat-servidor.md) (o que difere do plano: limiar por cosseno, `cited` nas citações, sem LLM fake) · **Pré-requisito humano:** chave DeepSeek e Ollama (os da 23) ·
 **Depende de:** 24 (chunks indexados)
 
 ## Objetivo

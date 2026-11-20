@@ -8,11 +8,11 @@
 
 | | |
 |---|---|
-| Última fase concluída | **Fase 24 — Tutor IA: ingestão** ([handoff](./handoffs/24-tutor-ingestao.md)), sobre a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
+| Última fase concluída | **Fase 25 — Tutor IA: chat no servidor** ([handoff](./handoffs/25-tutor-chat-servidor.md)), sobre a [24](./handoffs/24-tutor-ingestao.md) e a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
 | Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
-| Próxima fase | **Fase 25 — Tutor IA: chat no servidor** ([plano](./plan/25-tutor-chat-servidor.md)); depois a 26. Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
+| Próxima fase | **Fase 26 — Tutor IA: tela do aluno** ([plano](./plan/26-tutor-tela-do-aluno.md), já corrigido com o que a 25 descobriu). Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
-| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23 e a 24 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md)); 25–26 não iniciadas. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
+| Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23, a 24 e a 25 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md), [25](./handoffs/25-tutor-chat-servidor.md)); a 26 (tela) não iniciada. Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
 | Fase 1 (Repositório) | ⏭️ **pulada por decisão do usuário** — ver "Pendências" |
 | Em andamento | **APK Android** (Fase 15, item 4): abre desde o build `e1522615`; faltam a tela inicial sem sessão e o login com Google — [handoff](./handoffs/15-apk-android.md) |
@@ -22,6 +22,16 @@ contra este arquivo. Caminho crítico: 11 (gateway) → 12 (o post pago passa a 
 quem não assina) → 13 (telas de assinar e de assinatura). **Até o fim da 13 não existe
 como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão no
 [`INDEX.md`](./INDEX.md).
+
+Estado real da Fase 25:
+
+- ✅ **chat do tutor no servidor**: `resolveTutorScope` (`TutorScope` *branded*, único construtor), `scopedChunks` (único SQL sobre `tutorChunk`), busca híbrida vetor + `tsv` numa query com RRF e conferência de `courseId` em JS, prompt com fontes `[n]`, citações, resumo (um passe ou map-reduce com aviso), rotas SSE em `app/api/tutor/[courseId]/` (`messages`, `threads`, `search`), cota `TUTOR_DAILY_LIMIT`
+- ✅ `TUTOR_MIN_SCORE = 0.45` calibrado (cosseno do `bge-m3`: fora do material ≤ 0,39, coberto ≥ 0,51); abaixo disso, resposta pronta **sem chamar o LLM**
+- ✅ **334 testes** (+29); tsc limpo
+- ✅ **o canário passa** (`scripts/tutor-canary.ts`, 31 verificações, DeepSeek + Ollama + Postgres reais): nada cruza cursos, inclusive com injeção; 403 com o motivo certo a cada mensagem (matrícula revogada, plano do tutor, tutor desligado); 429 na cota
+- ✅ `DB_LOG=1`: **11 queries por mensagem**, constantes com histórico de 2 e de 14
+- ⚠️ não provado: abort do cliente no meio da resposta, stream por navegador/Caddy/`expo/fetch`, map-reduce com PDF longo real (só 12 trechos sintéticos), limiar com material grande; canário é script, não Playwright, e não roda no CI
+- ⚠️ a 26 precisa de duas coisas que a 25 não entregou: o estado do tutor no DTO do curso e uma rota com os materiais resumíveis
 
 Estado real da Fase 24:
 
