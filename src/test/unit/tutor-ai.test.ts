@@ -124,6 +124,7 @@ describe('chatEvents', () => {
 const ENV_KEYS = [
   'TUTOR_LLM_BASE_URL',
   'TUTOR_LLM_API_KEY',
+  'DEEPSEEK_API_KEY',
   'TUTOR_LLM_MODEL',
   'TUTOR_EMBED_BASE_URL',
   'TUTOR_EMBED_API_KEY',
@@ -227,5 +228,24 @@ describe('provedores', () => {
     expect((fetchSpy.mock.calls[1]![1].headers as Record<string, string>)['Authorization']).toBe(
       'Bearer chave',
     )
+  })
+
+  it('chat: aceita DEEPSEEK_API_KEY, e TUTOR_LLM_API_KEY ganha quando as duas existem', async () => {
+    process.env['TUTOR_LLM_BASE_URL'] = 'https://llm.test/v1'
+    process.env['TUTOR_LLM_MODEL'] = 'm'
+    const fetchSpy = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ choices: [{ message: { content: 'oi' } }] }),
+    )
+    vi.stubGlobal('fetch', fetchSpy)
+    const auth = (i: number) =>
+      (fetchSpy.mock.calls[i]![1].headers as Record<string, string>)['Authorization']
+
+    process.env['DEEPSEEK_API_KEY'] = 'da-deepseek'
+    await chat({ messages: [] })
+    expect(auth(0)).toBe('Bearer da-deepseek')
+
+    process.env['TUTOR_LLM_API_KEY'] = 'do-tutor'
+    await chat({ messages: [] })
+    expect(auth(1)).toBe('Bearer do-tutor')
   })
 })

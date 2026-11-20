@@ -31,7 +31,13 @@ export function llmConfig(): LlmConfig | null {
   const baseUrl = clean(process.env['TUTOR_LLM_BASE_URL'])
   const model = clean(process.env['TUTOR_LLM_MODEL'])
   if (!baseUrl || !model) return null
-  return { baseUrl: trimSlash(baseUrl), apiKey: clean(process.env['TUTOR_LLM_API_KEY']), model }
+  return {
+    baseUrl: trimSlash(baseUrl),
+    // `DEEPSEEK_API_KEY` é o nome que o `.env.local` usa hoje; `TUTOR_LLM_API_KEY` vale
+    // para qualquer outro provedor (LLM local, vLLM...) e ganha se as duas existirem
+    apiKey: clean(process.env['TUTOR_LLM_API_KEY']) ?? clean(process.env['DEEPSEEK_API_KEY']),
+    model,
+  }
 }
 
 /** `null` = sem provedor de embeddings configurado. */

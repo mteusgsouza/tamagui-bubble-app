@@ -65,7 +65,7 @@ Esperado: `migrate` sai 0. No psql (`:5533`, user/password): `\dx` lista `vector
 wsl --cd /mnt/f/apps/bubble-app/mobile-bubble-app bash -lc "docker compose up -d ollama && docker compose exec ollama ollama pull bge-m3"
 ```
 
-3. Pôr `TUTOR_LLM_API_KEY="<chave DeepSeek>"` no `.env.local` (só essa; o resto já está em
+3. A chave fica em `DEEPSEEK_API_KEY` no `.env.local` (já está; `TUTOR_LLM_API_KEY` também vale). O resto está em
    `.env.development`).
 
 ```powershell
