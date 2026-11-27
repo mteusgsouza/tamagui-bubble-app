@@ -61,21 +61,41 @@ reotimiza ~40 s):
   tela aberta → a pergunta seguinte mostra "exige um plano" + "Ver planos" e devolve o texto ao campo**; tela
   bloqueada para `needs-tutor-plan` (CTA "Assinar o plano Anual") e para Visitante (`needs-subscription` → "Ir
   para o curso"); Enter envia
-- ⚠️ **Nunca exercido**: celular/`expo/fetch` (`streamFetch.native.ts` só compila), layout `pinned` em largura de
-  celular, documentos na aba Resumir (o único PDF do curso está escondido do tutor), revogar a **matrícula**
-  com a tela aberta (provei com o plano, mesmo caminho de erro), 429 na tela, botão "Parar", e o stream atrás do
-  Caddy (deploy)
+- ⚠️ **Fora de escopo por decisão do usuário (27/11/2026): celular.** `expo/fetch` (`streamFetch.native.ts` só
+  compila) e o layout em largura de celular não foram exercidos. Também sem prova: revogar a **matrícula** com a
+  tela aberta (provei com o plano, mesmo caminho de erro)
 - ⚠️ **Automação roda com `document.hidden = true`**: cliquei por `.click()`/`find`, então o `enterStyle` do
   Tamagui não foi testado em tela viva. Vale um clique humano
 - ⚠️ `data-testid` não chega ao DOM em `<Link>` (os botões "Perguntar ao tutor…" e "Resumir esta aula" na aula
   não têm o id); Playwright deve achar por texto
 - ⚠️ A aba "Referências" não deduplica trechos do mesmo documento; sem paginação
 - ⚠️ Sem teste Playwright da tela; o canário da 25 (script HTTP) segue sendo a prova de isolamento
-- 🔴 Seguem os de produção (23/25): imagem do banco com pgvector antes do deploy; stream atrás do Caddy;
-  LGPD da DeepSeek com aluno real
+- 🔴 Seguem os de produção (23/25): imagem do banco com pgvector antes do deploy; stream no domínio real (TLS,
+  máquina de produção); LGPD da DeepSeek com aluno real
+
+## Segunda passada, só web (27/11/2026)
+
+Com build de produção local (`one build` + `one serve`, Postgres/Ollama/DeepSeek reais):
+
+- ✅ resumo de **documento** na tela, **429** (frase + pergunta devolvida ao campo), **"Parar"** no meio (o banco
+  guarda exatamente o texto que ficou na tela, `finishReason = aborted`) e antes do primeiro texto
+- ✅ **canário 31/31 contra o build de produção** (`CANARY_BASE=http://localhost:8092`)
+- ✅ **atrás de um Caddy local** (`caddy:2-alpine`, HTTP puro): stream em 50 pedaços ao longo de 1,9 s e o abort
+  atravessa o proxy
+- 🔧 **Corrigido**: (a) o compositor `sticky` parava no meio da conversa — `flex={1}` com base zero deixava o
+  painel da altura da janela; (b) Markdown cru na tela (`**`) → prompt pede texto puro e `plainText()` limpa o
+  que escapar; (c) no cancelamento o servidor escrevia num stream fechado (`Controller is already closed`) e
+  `gen.return()` podia pular a gravação parcial → agora esvazia o gerador; (d) resumo interrompido passa a gravar
+  a parte que saiu; (e) "Parar" antes de o servidor responder mostrava "Algo deu errado" → "Resposta interrompida."
+- ⚠️ **No `bun dev` o abort não chega ao servidor** (nem `request.signal`, nem o `cancel` do stream disparam):
+  em desenvolvimento, "Parar" congela a tela mas o LLM termina e a resposta inteira é gravada. No build de
+  produção chega em ~35 ms. **Testar cancelamento só no build de produção**
+- **350 testes** (+2); tsc limpo
 
 ## Contrato pro próximo
 
 Fim da série do tutor. Antes do deploy: `docker compose up -d --build db` (com `backup.sh`), conferir
-`curl -N` do stream pelo domínio, `TUTOR_*` e `DEEPSEEK_API_KEY` no `app.env` do servidor, e clicar o fluxo
-no celular (APK novo). Agendador para `tutor-ingest` e `expire-subscriptions` continua faltando.
+`curl -N` do stream pelo domínio e `TUTOR_*` + `DEEPSEEK_API_KEY` no `app.env` do servidor. ⚠️ O `deploy.sh`
+não envia o `docker-compose.yml` nem a pasta `postgres/` ao servidor e não reconstrói o banco, e o Ollama
+(embeddings) **não existe** no `deploy/aws/docker-compose.yml`: onde os modelos rodam em produção segue em
+aberto (`STATE`, pendências). Agendador para `tutor-ingest` e `expire-subscriptions` continua faltando.

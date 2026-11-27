@@ -4,7 +4,7 @@ import { SizableText, Spinner, XStack, YStack } from 'tamagui'
 
 import { Pressable } from '~/interface/buttons/Pressable'
 
-import { splitCitations } from './citationText'
+import { plainText, splitCitations } from './citationText'
 
 import type { TutorCitation } from '~/database/schema-public'
 import type { ChatItem } from './useTutorChat'
@@ -22,7 +22,10 @@ type Props = {
 export const MessageBubble = memo(({ item, courseSlug }: Props) => {
   const [open, setOpen] = useState<number | null>(null)
   const known = useMemo(() => new Set(item.citations.map((c) => c.n)), [item.citations])
-  const segments = useMemo(() => splitCitations(item.content, known), [item.content, known])
+  const segments = useMemo(
+    () => splitCitations(plainText(item.content), known),
+    [item.content, known],
+  )
 
   if (item.role === 'user') {
     return (

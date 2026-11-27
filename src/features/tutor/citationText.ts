@@ -8,6 +8,18 @@ export type TextSegment =
   | { type: 'text'; text: string }
   | { type: 'cite'; n: number; raw: string }
 
+/**
+ * Tira o Markdown que o modelo insiste em mandar: a tela mostra texto puro, e **negrito**
+ * com asterisco à vista é pior que sem negrito. Marcador de lista vira •; o resto do texto
+ * (inclusive os [n]) fica como veio. Durante o stream, um par ainda aberto some junto.
+ */
+export const plainText = (text: string) =>
+  text
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, '')
+    .replace(/^([ \t]*)[*-][ \t]+/gm, '$1• ')
+    .replace(/\*\*|__/g, '')
+    .replace(/`+/g, '')
+
 /** `[1]`, `[1, 3]` e `[1][2]` → um marcador por número conhecido. */
 export function splitCitations(text: string, known: ReadonlySet<number>): TextSegment[] {
   const out: TextSegment[] = []

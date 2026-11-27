@@ -42,6 +42,8 @@ export type SendArgs =
 
 export type TutorError = { code: string; message: string }
 
+const STOPPED_REPLY = 'Resposta interrompida.'
+
 let seq = 0
 const nextKey = () => `local-${(seq += 1)}`
 
@@ -134,7 +136,10 @@ export function useTutorChat(courseId: string, lessonId: string | null) {
             },
           },
         )
-        if (failed) {
+        if (abort.signal.aborted) {
+          // "Parar": fica o que já saiu; sem nada, diz que parou em vez de um balão vazio
+          patchReply({ streaming: false, ...(text ? {} : { content: STOPPED_REPLY }) })
+        } else if (failed) {
           if (text) patchReply({ streaming: false })
           else {
             dropTurn()
@@ -144,6 +149,11 @@ export function useTutorChat(courseId: string, lessonId: string | null) {
           patchReply({ streaming: false })
         }
       } catch (err) {
+        // parar antes de o servidor responder também cai aqui (`AbortError`): não é falha
+        if (abort.signal.aborted) {
+          patchReply({ streaming: false, ...(text ? {} : { content: STOPPED_REPLY }) })
+          return
+        }
         // erro antes do stream: a pergunta volta para o compositor
         dropTurn()
         setRestore({ text: question, nonce: Date.now() })

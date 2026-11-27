@@ -69,14 +69,19 @@ export function sseResponse(
   request.signal.addEventListener('abort', () => abort.abort())
   const gen = events(abort.signal)
 
+  // depois do `cancel` o controller está fechado: escrever nele lança
+  let cancelled = false
+
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
         const next = await gen.next()
+        if (cancelled) return
         if (next.done) controller.close()
         else controller.enqueue(frame(next.value))
       } catch (error) {
         console.error('[tutor] turno falhou', error instanceof Error ? error.message : error)
+        if (cancelled) return
         controller.enqueue(
           frame({
             type: 'error',
@@ -88,8 +93,18 @@ export function sseResponse(
       }
     },
     async cancel() {
+      cancelled = true
       abort.abort()
-      await gen.return(undefined)
+      // 🔴 esvaziar, e não `gen.return()`: com o gerador parado num `yield`, `return()` o
+      // encerra ali mesmo e a gravação da resposta parcial nunca roda. Retomado, ele esbarra
+      // no `signal` abortado e fecha pelo caminho dele.
+      try {
+        for (let next = await gen.next(); !next.done; next = await gen.next()) {
+          // eventos de depois do cancelamento não têm para onde ir
+        }
+      } catch (error) {
+        console.error('[tutor] fim do turno cancelado', error instanceof Error ? error.message : error)
+      }
     },
   })
 

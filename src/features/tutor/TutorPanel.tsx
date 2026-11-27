@@ -64,7 +64,9 @@ export const TutorPanel = ({ course, lessonId: initialLesson, initialMode = 'ask
   const pinned = isWeb && !media.md
 
   return (
-    <YStack flex={1} gap="$3" data-testid="tutor-panel">
+    // 🔴 sem `flex={1}`: com base zero o painel fica da altura da janela, o conteúdo
+    // transborda e o compositor `sticky` (preso ao pai) para no meio da conversa
+    <YStack grow={1} shrink={0} gap="$3" data-testid="tutor-panel">
       <XStack gap="$2" items="center">
         <XStack flex={1} gap="$1.5">
           {MODES.map((m) => (
@@ -151,7 +153,7 @@ export const TutorPanel = ({ course, lessonId: initialLesson, initialMode = 'ask
 
       {mode === 'ask' ? (
         <>
-          <YStack gap="$3" flex={1} data-testid="tutor-messages">
+          <YStack gap="$3" grow={1} shrink={0} data-testid="tutor-messages">
             {chat.items.length === 0 ? (
               <YStack gap="$2" py="$4">
                 <SizableText size="$5" fontWeight="700">

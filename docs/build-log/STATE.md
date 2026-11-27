@@ -26,9 +26,10 @@ como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão n
 Estado real da Fase 26:
 
 - ✅ **tela do tutor** em `courses/[courseSlug]/tutor`: conversa em stream com `[n]` tocáveis e fontes, Resumir (aulas + documentos), Referências, conversas anteriores; entradas no curso e na aula; `CourseDTO.tutor` (estado por `tutorAccess`) e `GET /api/tutor/<id>/materials`
-- ✅ **348 testes** (+14); tsc limpo
+- ✅ **350 testes**; tsc limpo
+- ✅ **27/11, build de produção local**: canário 31/31, "Parar", 429, resumo de documento, stream e abort atrás de um Caddy local; corrigidos o compositor flutuante, o Markdown cru e o cancelamento do SSE. ⚠️ no `bun dev` o abort **não chega** ao servidor
 - ✅ **provado no navegador web** (stream incremental, fonte certa, resumo, referências, "não encontrei", plano do tutor perdido com a tela aberta, bloqueios por plano e por visitante)
-- ⚠️ não provado: celular/`expo/fetch`, 429 na tela, botão Parar, documentos no Resumir, layout de celular, stream atrás do Caddy; clique humano (a automação roda com `document.hidden`)
+- ⚠️ não provado (celular fora de escopo por ora): `expo/fetch`, layout de celular, stream no domínio real; clique humano (a automação roda com `document.hidden`)
 
 Estado real da Fase 25:
 
@@ -57,7 +58,7 @@ Estado real da Fase 23:
 - ✅ adaptadores `src/server/ai/` (`llm`, `embeddings`, parser de SSE); sem provedor devolvem `no-provider`, dimensão errada **lança**
 - ✅ **282 testes** (+30); tsc limpo
 - ✅ **provado em runtime**: migrations em pg17 (`vector` 0.8.7, `tutorChunk`, FK composta, `tsv` gerada); `tutor-smoke.ts` com DeepSeek e `bge-m3` reais; stream do One a 1 evento/s; **imagem de produção construída** (Postgres 17.12 musl + pgvector 0.8.0, `CREATE EXTENSION` e distância de cosseno ok)
-- 🔴 **não provado: o stream atrás do Caddy** (só existe em produção) — repetir o `curl -N` depois do deploy
+- ⚠️ **stream atrás do Caddy**: provado num Caddy local em 27/11; falta o domínio real — repetir o `curl -N` depois do deploy
 - 🔴 **Produção: o `deploy.sh` não reconstrói o banco.** Antes do próximo deploy é preciso `docker compose up -d --build db` na Lightsail (com `backup.sh` antes); sem a imagem com pgvector a migration falha e o app novo não sobe. A imagem já foi construída e testada localmente
 - ⚠️ `TUTOR_*` não estão no bloco `env` do `package.json` (de propósito, invariante 6) — lidas por `src/server/ai/config.ts`
 

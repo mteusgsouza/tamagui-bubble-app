@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { splitCitations } from '~/features/tutor/citationText'
+import { plainText, splitCitations } from '~/features/tutor/citationText'
 import { createSseParser } from '~/features/tutor/sse'
 
 import type { TutorEvent } from '~/features/tutor/sse'
@@ -72,6 +72,18 @@ describe('createSseParser', () => {
     expect(events).toHaveLength(0)
     parser.end()
     expect(events).toEqual([{ type: 'delta', text: 'fim' }])
+  })
+})
+
+describe('plainText', () => {
+  it('tira negrito, título e crase, e troca marcador de lista por •', () => {
+    const markdown = ['## Temas', '**Erro:** pouco dado [1]', '- um', '* dois `x`'].join('\n')
+    expect(plainText(markdown)).toBe(
+      ['Temas', 'Erro: pouco dado [1]', '• um', '• dois x'].join('\n'),
+    )
+  })
+  it('não mexe em hífen no meio da frase nem em asterisco solto', () => {
+    expect(plainText('follow-up em 5 * 2 minutos')).toBe('follow-up em 5 * 2 minutos')
   })
 })
 

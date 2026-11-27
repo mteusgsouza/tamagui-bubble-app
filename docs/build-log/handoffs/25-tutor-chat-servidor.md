@@ -77,9 +77,9 @@ contra Postgres + Ollama + DeepSeek reais — repita se quiser:
 - ✅ Resumo em stream (documento do A) e 404 para documento do B; map-reduce com orçamento minúsculo:
   8 lotes, "4 trecho(s) do final ficaram de fora" no stream e na mensagem gravada
 - ⚠️ **Map-reduce provado com 12 trechos sintéticos**, não com um PDF longo real
-- ⚠️ **Abort pelo cliente não provado**: tentei derrubar a conexão no meio de uma resposta, mas com o
-  material de teste a resposta termina antes (<1 s). O caminho existe (`request.signal` → `AbortController`
-  → `fetch` do LLM; cancel do `ReadableStream`), mas ninguém o exercitou
+- ✅ ~~Abort pelo cliente não provado~~ **Resolvido em 27/11/2026** (ver "Segunda passada" no handoff 26):
+  provado no build de produção, com e sem Caddy, depois de corrigir o `cancel` do SSE. ⚠️ No `bun dev` o One
+  **não** avisa o servidor quando o cliente desconecta
 - ⚠️ **Stream lido só por `fetch` do Node (e pelo `curl -N` da 23)** — nunca por navegador, nunca atrás do
   Caddy, nunca por `expo/fetch`. Fase 26 e o deploy provam
 - ⚠️ **Sem teste Playwright**: o canário é script HTTP, não `src/test/integration`. Também não roda no CI
