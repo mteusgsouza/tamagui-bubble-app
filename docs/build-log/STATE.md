@@ -962,8 +962,12 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
-- **Tutor IA: chat pelo Workers AI** — testado no ambiente local (27/11/2026), produção
-  ainda NÃO alterada. `@cf/google/gemma-4-26b-a4b-it` com `TUTOR_LLM_EXTRA_BODY`
+- ✅ **Tutor IA em produção: tudo pelo Workers AI** (decisão do usuário, confirmada em
+  28/11/2026; DeepSeek e Ollama são **só para teste local** — substitui a parte de
+  produção da decisão 22). Publicado (commit `ba80d7d`); sem `TUTOR_LLM_API_KEY`: no mesmo
+  endereço o app usa `TUTOR_EMBED_API_KEY`. De dentro do container: stream 200, 1º texto
+  0,7 s. ⚠️ Falta a prova de ponta a ponta no site (não há curso com tutor em produção).
+  `@cf/google/gemma-4-26b-a4b-it` com `TUTOR_LLM_EXTRA_BODY`
   (raciocínio desligado): canário 31/31; 1º texto 0,2–0,5 s; ~26 neurônios por pergunta
   (estimativa de ~380/dia na cota grátis de 10 mil, dividida com embeddings; amostra de 5).
   Descartados: `qwen3-30b` (HTTP 410), `glm-4.7-flash` (timeout 45–90 s), `llama-4-scout`
@@ -977,14 +981,8 @@ Três provedores, porque cada peça tem uma exigência diferente:
 - **Tutor IA publicado em 27/11/2026** (código do commit `33e207e`): banco trocado para
   `bubble-postgres:17-pgvector` (mesmo volume; backup antes, local e R2), migration
   `20261120200508` aplicada, site 200, rotas do tutor 401 sem sessão, nenhum erro no log.
-  `TUTOR_*` no `app.env` do servidor. ⚠️ Falta: o usuário preencher `DEEPSEEK_API_KEY` e
-  `TUTOR_EMBED_API_KEY` lá (depois `docker compose up -d app`) e provar o tutor no domínio.
-  🔴 **Atualização (chaves preenchidas, app reiniciado): o chat não funciona porque o
-  servidor não sai por IPv4** (5 destinos IPv4 em timeout; por IPv6 a Cloudflare, o Resend
-  e o Google responderam). `api.deepseek.com` não tem AAAA. Embeddings da Cloudflare: 200,
-  1024 dims, de dentro do container. O domínio também só tem AAAA: **quem está em rede só
-  IPv4 não abre o site**. Falta escolher um caminho por IPv6 para o chat
-  (Workers AI ou AI Gateway, ambos na Cloudflare).
+  `TUTOR_*` no `app.env` do servidor. (O chat direto na DeepSeek não saía: IPv6-only;
+  resolvido com o Workers AI, acima.)
 
 - **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
   (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
