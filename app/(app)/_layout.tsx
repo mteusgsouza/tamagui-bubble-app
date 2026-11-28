@@ -1,5 +1,5 @@
 import { Redirect, Slot, Stack, usePathname } from 'one'
-import { Configuration, isWeb } from 'tamagui'
+import { Configuration, isWeb, YStack } from 'tamagui'
 
 import { useAuth } from '~/features/auth/client/authClient'
 import { DialogProvider } from '~/interface/dialogs/Dialog'
@@ -17,7 +17,13 @@ import { ToastProvider } from '~/interface/toast/Toast'
  * alfabética**, que hoje é `/admin`. Medido: `/home/feed` → `/admin` aos 1237ms →
  * de volta aos 1530ms. Aparecia no login, no logout e em qualquer carregamento direto.
  *
- * Agora os providers ficam montados o tempo todo e só o conteúdo é trocado.
+ * Agora os providers ficam montados o tempo todo.
+ *
+ * 🔴 **E o navegador (`Slot`/`Stack`) também: o `<Redirect>` vai AO LADO dele, nunca no
+ * lugar.** Trocar um pelo outro derrubava o build de produção (React #185, tela de erro)
+ * quando alguém com sessão abria `/auth/login` — ou o endereço raiz, que leva para lá.
+ * O `bun dev` não reproduz: só o build de produção. Enquanto redireciona, o conteúdo fica
+ * escondido, não desmontado.
  */
 export function AppLayout() {
   const { state } = useAuth()
@@ -52,13 +58,13 @@ export function AppLayout() {
           <ToastProvider>
             <DialogProvider>
               <PlatformSpecificRootProvider>
-                {redirectTo ? (
-                  <Redirect href={redirectTo as any} />
-                ) : isWeb ? (
+                {isWeb ? (
                   /* `isWeb`, e não `process.env.VITE_PLATFORM`: essa env var nunca é
                      definida — nem pelo projeto, nem pelo One/vxrn — então a comparação
                      dava `false` na web e este layout caía no ramo nativo. */
-                  <Slot />
+                  <YStack flex={1} display={redirectTo ? 'none' : 'flex'}>
+                    <Slot />
+                  </YStack>
                 ) : (
                   // We need Stack here for transition animation to work on native
                   <Stack screenOptions={{ headerShown: false }}>
@@ -68,6 +74,8 @@ export function AppLayout() {
                     <Stack.Screen name="assinar" />
                   </Stack>
                 )}
+                {/* o `key` remonta quando o destino muda: o `Redirect` só dispara uma vez */}
+                {redirectTo ? <Redirect key={redirectTo} href={redirectTo as any} /> : null}
               </PlatformSpecificRootProvider>
             </DialogProvider>
           </ToastProvider>
