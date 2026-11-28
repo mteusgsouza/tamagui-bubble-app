@@ -966,10 +966,12 @@ Três provedores, porque cada peça tem uma exigência diferente:
   (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
   Ollama). Motivo: medido, o bge-m3 ocupa ~1,36 GB (a máquina tem 1 GB) e, em 2 vCPUs,
   indexa ~7,5 s por trecho. Cota grátis ~9,3 M tokens/dia; a Cloudflare declara não reter
-  nem treinar com o conteúdo. ⚠️ **Ainda não provado contra a API real**: falta o token de
-  Workers AI (`TUTOR_EMBED_API_KEY` no `.env.local`; o do R2 não serve) e rodar
-  `bun run:dev scripts/tutor-embed-check.ts` (rota compatível com OpenAI, 1024 dims, lote
-  de 32, `TUTOR_MIN_SCORE`). O script só foi testado contra o próprio Ollama.
+  nem treinar com o conteúdo. ✅ **Provado contra a API real (27/11/2026)**, token de
+  Workers AI em `TUTOR_EMBED_API_KEY` (`.env.local`): `tutor-embed-check.ts` — rota
+  compatível com OpenAI, 1024 dims, lote de 32 × 3200 em 2,6 s, cosseno contra o Ollama
+  1,0000 no mesmo texto, `TUTOR_MIN_SCORE=0.45` continua valendo. Com o dev server
+  apontado para a Cloudflare (temporário): reindex automático 6/6, calibragem (coberta
+  ≥ 0,514 · fora ≤ 0,387) e canário 31/31. Falta só levar o token ao `app.env` do servidor.
 
 - **Produção: o que falta para o app funcionar de ponta a ponta.**
   1. **Rotar a senha do Neon** — ela foi exposta em texto. Trocar no painel e atualizar
