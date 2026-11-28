@@ -967,6 +967,12 @@ Três provedores, porque cada peça tem uma exigência diferente:
   `20261120200508` aplicada, site 200, rotas do tutor 401 sem sessão, nenhum erro no log.
   `TUTOR_*` no `app.env` do servidor. ⚠️ Falta: o usuário preencher `DEEPSEEK_API_KEY` e
   `TUTOR_EMBED_API_KEY` lá (depois `docker compose up -d app`) e provar o tutor no domínio.
+  🔴 **Atualização (chaves preenchidas, app reiniciado): o chat não funciona porque o
+  servidor não sai por IPv4** (5 destinos IPv4 em timeout; por IPv6 a Cloudflare, o Resend
+  e o Google responderam). `api.deepseek.com` não tem AAAA. Embeddings da Cloudflare: 200,
+  1024 dims, de dentro do container. O domínio também só tem AAAA: **quem está em rede só
+  IPv4 não abre o site**. Correção: Lightsail → instância → Change networking type →
+  Dual-stack, IP estático e registro `A`.
 
 - **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
   (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
