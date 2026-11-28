@@ -28,6 +28,21 @@ export const readableChars = (pages: readonly SourcePage[]) =>
 export const hasReadableText = (pages: readonly SourcePage[]) =>
   readableChars(pages) >= MIN_READABLE_CHARS
 
+// kana, ideogramas e a pontuação japonesa (、。？！ e as formas de largura inteira)
+const JA = '[\\u3001-\\u30ff\\u3400-\\u4dbf\\u4e00-\\u9fff\\uff01-\\uff60]'
+/** Quatro ou mais caracteres japoneses **sozinhos**, cada um separado por um espaço. */
+const SPACED_JA = new RegExp(`(?<![^ \\n])${JA}(?: ${JA}){3,}(?![^ \\n])`, 'g')
+
+/**
+ * Alguns PDFs devolvem o japonês letra a letra (`志 望 動 機`), e a busca não reconhece a
+ * frase. Japonês não separa palavras por espaço, então juntar não perde nada. Só mexe em
+ * sequências de caracteres isolados: leituras como `ほんじつ じかん` ficam como estão.
+ * ⚠️ O mesmo efeito em português (`P o r q u e`) não tem conserto aqui: o espaço entre
+ * palavras já chega perdido.
+ */
+export const joinSpacedJapanese = (text: string) =>
+  text.replace(SPACED_JA, (run) => run.replaceAll(' ', ''))
+
 export async function extractDocument(bytes: Uint8Array, mime: string): Promise<Extracted> {
   if (mime === 'application/pdf') {
     let perPage: string[]
@@ -38,7 +53,10 @@ export async function extractDocument(bytes: Uint8Array, mime: string): Promise<
     } catch {
       return { ok: false, message: UNREADABLE_PDF_MESSAGE }
     }
-    const pages = perPage.map((text, i) => ({ page: i + 1, text: normalizeText(text) }))
+    const pages = perPage.map((text, i) => ({
+      page: i + 1,
+      text: joinSpacedJapanese(normalizeText(text)),
+    }))
     return hasReadableText(pages)
       ? { ok: true, pages }
       : { ok: false, message: SCANNED_PDF_MESSAGE }

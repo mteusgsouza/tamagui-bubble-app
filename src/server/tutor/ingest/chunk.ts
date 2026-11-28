@@ -94,6 +94,13 @@ function tail(content: string, size: number): string {
 
 type Unit = { page: number | null; heading: string | null; text: string }
 
+/**
+ * A partir deste tamanho (de conteúdo novo), a virada de página fecha o pedaço: a citação
+ * aponta a página em que o pedaço **começa**, e em slide (poucas linhas por página) um
+ * pedaço de 3.200 caracteres juntava dez páginas sob o número da primeira.
+ */
+export const PAGE_BREAK_MIN_CHARS = 600
+
 export function chunkPages(pages: readonly SourcePage[]): TextChunk[] {
   const units: Unit[] = []
   let heading: string | null = null
@@ -121,6 +128,7 @@ export function chunkPages(pages: readonly SourcePage[]): TextChunk[] {
   let current: string[] = []
   let currentLength = 0
   let first: Unit | null = null
+  let lastPage: number | null = null
   let carry = ''
 
   const flush = () => {
@@ -144,8 +152,11 @@ export function chunkPages(pages: readonly SourcePage[]): TextChunk[] {
   for (const unit of units) {
     const cost = unit.text.length + 2
     // `current.length` garante progresso: um bloco sozinho nunca fica de fora
-    if (current.length > 0 && carry.length + currentLength + cost > CHUNK_TARGET_CHARS) flush()
+    const full = carry.length + currentLength + cost > CHUNK_TARGET_CHARS
+    const turnedPage = unit.page !== lastPage && currentLength >= PAGE_BREAK_MIN_CHARS
+    if (current.length > 0 && (full || turnedPage)) flush()
     if (!first) first = unit
+    lastPage = unit.page
     current.push(unit.text)
     currentLength += cost
   }

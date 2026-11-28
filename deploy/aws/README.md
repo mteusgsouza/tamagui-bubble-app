@@ -195,8 +195,9 @@ Duas ordens possíveis, e a segunda evita um build:
 ## Manutenção
 
 - **atualizar o app**: `bash scripts/deploy.sh` do Git Bash faz os quatro passos —
-  build pela WSL (o bun não roda no Windows), imagem, troca do container por SSH e
-  confere o 200. Precisa da chave da Lightsail em `~/.ssh/lightsail-bubble.pem`; sem
+  build pela WSL (o bun não roda no Windows), imagem, e por SSH: backup, `docker-compose.yml`
+  do repo (o anterior fica em `.backup-*`), banco (a imagem com pgvector é construída na
+  sua máquina e enviada quando o Dockerfile muda), migrations e app; por fim confere o 200. Precisa da chave da Lightsail em `~/.ssh/lightsail-bubble.pem`; sem
   ela o script imprime o comando para colar no terminal do navegador.
 - 🔴 **backup**: o volume `pgdata` **é** o produto. Ver a primeira seção deste arquivo.
 - **query lenta**: o `db` loga qualquer coisa acima de 200 ms

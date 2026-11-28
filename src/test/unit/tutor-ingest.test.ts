@@ -12,6 +12,7 @@ import {
   extractDocument,
   hasReadableText,
   SCANNED_PDF_MESSAGE,
+  joinSpacedJapanese,
   UNREADABLE_PDF_MESSAGE,
 } from '~/server/tutor/ingest/extract'
 import { lessonContentHash, lessonSyncAction } from '~/server/tutor/lessonDocumentRules'
@@ -88,6 +89,17 @@ describe('chunkPages', () => {
     expect([...pages].sort()).toEqual(pages)
   })
 
+  it('virada de página fecha o pedaço quando já há conteúdo bastante', () => {
+    const out = chunkPages([1, 2, 3].map((page) => ({ page, text: paragraph(page, 900) })))
+    expect(out.map((c) => c.page)).toEqual([1, 2, 3])
+  })
+
+  it('páginas curtas (slides) continuam juntas', () => {
+    const out = chunkPages([1, 2, 3].map((page) => ({ page, text: paragraph(page, 100) })))
+    expect(out).toHaveLength(1)
+    expect(out[0]!.page).toBe(1)
+  })
+
   it('guarda o título mais próximo e o inclui no texto', () => {
     const out = chunkPages([
       { page: null, text: '# Preço\n\nQuanto cobrar pelo curso.\n\n# Funil\n\nComo montar o funil.' },
@@ -126,6 +138,16 @@ describe('chunkPages', () => {
 })
 
 describe('extração', () => {
+  it('junta japonês que o PDF devolve letra a letra', () => {
+    expect(joinSpacedJapanese('志 望 動 機 は 何 で す か ？')).toBe('志望動機は何ですか？')
+  })
+
+  it('não mexe em leituras separadas por palavra nem em português', () => {
+    for (const text of ['ほんじつ じかん', 'わたし に ほん', 'P o r q u e v o c ê', 'a o de']) {
+      expect(joinSpacedJapanese(text)).toBe(text)
+    }
+  })
+
   it('hasReadableText: PDF escaneado devolve texto vazio ou lixo de poucos caracteres', () => {
     expect(hasReadableText([{ page: 1, text: '' }, { page: 2, text: ' \n ' }])).toBe(false)
     expect(hasReadableText([{ page: 1, text: '.. -- ..' }])).toBe(false)
