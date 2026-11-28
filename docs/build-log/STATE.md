@@ -985,7 +985,7 @@ Três provedores, porque cada peça tem uma exigência diferente:
   resolvido com o Workers AI, acima.)
 
 - **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
-  (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
+  (decisão do usuário, 27/11/2026; o chat também foi para o Workers AI, acima; o desenvolvimento segue no
   Ollama). Motivo: medido, o bge-m3 ocupa ~1,36 GB (a máquina tem 1 GB) e, em 2 vCPUs,
   indexa ~7,5 s por trecho. Cota grátis ~9,3 M tokens/dia; a Cloudflare declara não reter
   nem treinar com o conteúdo. ✅ **Provado contra a API real (27/11/2026)**, token de
