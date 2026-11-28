@@ -962,6 +962,10 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
+- ℹ️ **Produção é IPv6-only por decisão do usuário (custo mínimo: teste e portfólio). Não
+  proponha dual-stack como correção.** Todo provedor chamado pelo servidor precisa de IPv6;
+  detalhes em `deploy/aws/README.md` → Máquina.
+
 - **Tutor IA publicado em 27/11/2026** (código do commit `33e207e`): banco trocado para
   `bubble-postgres:17-pgvector` (mesmo volume; backup antes, local e R2), migration
   `20261120200508` aplicada, site 200, rotas do tutor 401 sem sessão, nenhum erro no log.
@@ -971,8 +975,8 @@ Três provedores, porque cada peça tem uma exigência diferente:
   servidor não sai por IPv4** (5 destinos IPv4 em timeout; por IPv6 a Cloudflare, o Resend
   e o Google responderam). `api.deepseek.com` não tem AAAA. Embeddings da Cloudflare: 200,
   1024 dims, de dentro do container. O domínio também só tem AAAA: **quem está em rede só
-  IPv4 não abre o site**. Correção: Lightsail → instância → Change networking type →
-  Dual-stack, IP estático e registro `A`.
+  IPv4 não abre o site**. Falta escolher um caminho por IPv6 para o chat
+  (Workers AI ou AI Gateway, ambos na Cloudflare).
 
 - **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
   (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
@@ -989,12 +993,10 @@ Três provedores, porque cada peça tem uma exigência diferente:
   1. **Rotar a senha do Neon** — ela foi exposta em texto. Trocar no painel e atualizar
      `DATABASE_URL` + `ZERO_UPSTREAM_DB` no `bubble-app` e as três URLs no zero-cache.
   2. **Ligar a replicação lógica no Neon** — sem isso o zero-cache não sobe.
-  3. **Trocar a instância da Lightsail para dual-stack.** Ela nasceu IPv6-only; assim,
-     quem abrir o site de uma rede sem IPv6 não vê nada.
+  3. ~~Dual-stack~~ — descartado: IPv6-only é decisão (ver acima).
   4. **Subir os três containers** (`deploy/aws/README.md`), o que inclui construir e
      publicar a imagem do app no ghcr.io.
-  5. **Registro `A` para os dois subdomínios** na Vercel, depois do dual-stack. O `AAAA`
-     de `bubble.` já está no ar; falta o de `zero.`.
+  5. ~~Registro `A`~~ — não se aplica sem IPv4.
   6. **`VITE_MASTER_USER_ID` de produção está vazio.** O id só existe depois do primeiro
      login real do criador; com ele vazio **o feed de produção abre vazio**. Capturar o
      id no banco, reconstruir e republicar a imagem.

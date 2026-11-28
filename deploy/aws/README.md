@@ -70,13 +70,22 @@ docker compose exec -T -e VITE_MASTER_USER_ID=<id> app sh -c   'cd /app && bun s
 
 ## Máquina
 
+🔴 **A instância de produção é IPv6-only DE PROPÓSITO.** O projeto é teste e portfólio, com
+o menor custo possível: o plano com IPv4 não foi contratado. Não é pendência. O que isso
+impõe:
+
+- **todo serviço que o servidor chama precisa ter IPv6** (registro `AAAA`). Não há saída
+  IPv4. Confira ANTES de escolher um provedor, de dentro da máquina:
+  `curl -6 -sI https://<host>/`. `api.deepseek.com` não tem; `api.cloudflare.com`,
+  `gateway.ai.cloudflare.com` e `api.resend.com` respondem
+- testar no seu PC não prova nada: ele alcança por IPv4
+- quem está em rede sem IPv6 não abre o site (limitação aceita)
+
 Lightsail com Docker, plano de **1 GB** ou mais. Requisitos:
 
 - portas **80 e 443** abertas (o 80 é obrigatório: a Let's Encrypt valida por ele)
 - **IP estático**, senão o endereço muda no reboot e o DNS aponta para o vazio
-- **dual-stack**, não IPv6-only. Em *Instances → sua instância → aba Networking*. Numa
-  máquina só-IPv6, quem abrir o site de uma rede sem IPv6 não vê nada — que num
-  portfólio é justamente o caso que mais importa.
+- IPv6-only (ver acima). Dual-stack funciona igual, só custa mais
 
 Com 1 GB cabe com folga — medido em 24/09/2026: `app` 123 MB + `db` 37 MB + `caddy`
 21 MB, com **321 MB disponíveis**. Olhe a coluna `available` do `free -h`, não a `free`.
@@ -206,9 +215,9 @@ Duas ordens possíveis, e a segunda evita um build:
 - **reboot**: o `restart: unless-stopped` cobre, desde que o Docker suba no boot
   (`sudo systemctl enable docker`)
 
-## Se a máquina for IPv6-only
+## Configuração para IPv6-only (é o caso da produção)
 
-Não é o recomendado (ver *Máquina*), mas se for, duas coisas que o padrão do Docker não
+Duas coisas que o padrão do Docker não
 faz — e que já estão nos arquivos desta pasta:
 
 - **`daemon.json`**: a bridge padrão é IPv4-only. O container sai por NAT para um IPv4
