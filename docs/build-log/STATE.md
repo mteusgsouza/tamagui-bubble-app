@@ -962,6 +962,12 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
+- **Tutor IA publicado em 27/11/2026** (código do commit `33e207e`): banco trocado para
+  `bubble-postgres:17-pgvector` (mesmo volume; backup antes, local e R2), migration
+  `20261120200508` aplicada, site 200, rotas do tutor 401 sem sessão, nenhum erro no log.
+  `TUTOR_*` no `app.env` do servidor. ⚠️ Falta: o usuário preencher `DEEPSEEK_API_KEY` e
+  `TUTOR_EMBED_API_KEY` lá (depois `docker compose up -d app`) e provar o tutor no domínio.
+
 - **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
   (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
   Ollama). Motivo: medido, o bge-m3 ocupa ~1,36 GB (a máquina tem 1 GB) e, em 2 vCPUs,
