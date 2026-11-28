@@ -35,6 +35,9 @@ COPY . .
 
 RUN test -d dist || (echo "dist/ not found, did you build the app before building docker?" && exit 1)
 
+# build feito em disco do Windows chega com os `:` trocados: rotas com parâmetro davam 404
+RUN node scripts/restore-ntfs-names.mjs dist
+
 EXPOSE 8092
 
 CMD ["bun", "one", "serve", "--port", "8092"]

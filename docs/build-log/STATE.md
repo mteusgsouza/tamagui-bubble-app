@@ -962,6 +962,13 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
+- 🔧 **404 no carregamento direto de rota com parâmetro (28/11/2026), corrigido no código,
+  ainda não publicado.** Build na WSL sobre NTFS grava `:` como U+F03A; o Docker do Windows
+  copia assim, e o One não acha `:courseSlug.html`. `scripts/restore-ntfs-names.mjs` roda
+  no `Dockerfile`. ⚠️ Build servido pela própria WSL **não reproduz**: prove na imagem.
+  No mesmo pacote, o prompt manda copiar o japonês na escrita original (Gemma, 7
+  perguntas: kana/kanji 40 → 212, romaji 25 → 1).
+
 - ✅ **React #185 em produção, corrigido e publicado (28/11/2026, `874304d`)**: com sessão,
   abrir `/` ou `/auth/*` dava tela de erro, porque o guarda trocava o `<Slot>` pelo
   `<Redirect>`. ⚠️ **O `bun dev` não reproduz** (nem o Playwright, que roda nele): mexeu em
