@@ -962,8 +962,9 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
-- 🔧 **404 no carregamento direto de rota com parâmetro (28/11/2026), corrigido no código,
-  ainda não publicado.** Build na WSL sobre NTFS grava `:` como U+F03A; o Docker do Windows
+- ✅ **404 no carregamento direto de rota com parâmetro (28/11/2026), corrigido e
+  publicado** (`35b035e`; no site: rotas com parâmetro 200, admin do curso e página de curso
+  abrem na tela; 3 perguntas em japonês sem romaji). Build na WSL sobre NTFS grava `:` como U+F03A; o Docker do Windows
   copia assim, e o One não acha `:courseSlug.html`. `scripts/restore-ntfs-names.mjs` roda
   no `Dockerfile`. ⚠️ Build servido pela própria WSL **não reproduz**: prove na imagem.
   No mesmo pacote, o prompt manda copiar o japonês na escrita original (Gemma, 7
