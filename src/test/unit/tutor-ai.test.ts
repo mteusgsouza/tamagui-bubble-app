@@ -122,6 +122,7 @@ describe('chatEvents', () => {
 })
 
 const ENV_KEYS = [
+  'TUTOR_LLM_EXTRA_BODY',
   'TUTOR_LLM_BASE_URL',
   'TUTOR_LLM_API_KEY',
   'DEEPSEEK_API_KEY',
@@ -247,5 +248,39 @@ describe('provedores', () => {
     process.env['TUTOR_LLM_API_KEY'] = 'do-tutor'
     await chat({ messages: [] })
     expect(auth(1)).toBe('Bearer do-tutor')
+  })
+
+  it('chat: TUTOR_LLM_EXTRA_BODY soma ao corpo, sem sobrepor o app nem passar ferramentas', async () => {
+    process.env['TUTOR_LLM_BASE_URL'] = 'https://llm.test/v1'
+    process.env['TUTOR_LLM_MODEL'] = 'm'
+    process.env['TUTOR_LLM_EXTRA_BODY'] = JSON.stringify({
+      chat_template_kwargs: { enable_thinking: false },
+      model: 'outro',
+      stream: true,
+      tools: [{}],
+      tool_choice: 'auto',
+    })
+    const fetchSpy = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ choices: [{ message: { content: 'oi' } }] }),
+    )
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await chat({ messages: [{ role: 'user', content: 'x' }] })
+    const body = JSON.parse(String(fetchSpy.mock.calls[0]![1].body))
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false })
+    expect(body.model).toBe('m')
+    expect(body.stream).toBe(false)
+    expect(body.messages).toHaveLength(1)
+    expect(body.tools).toBeUndefined()
+    expect(body.tool_choice).toBeUndefined()
+  })
+
+  it('chat: TUTOR_LLM_EXTRA_BODY que não é objeto JSON lança', async () => {
+    process.env['TUTOR_LLM_BASE_URL'] = 'https://llm.test/v1'
+    process.env['TUTOR_LLM_MODEL'] = 'm'
+    for (const bad of ['{quebrado', '[1]', '"texto"']) {
+      process.env['TUTOR_LLM_EXTRA_BODY'] = bad
+      await expect(chat({ messages: [] })).rejects.toThrow(/TUTOR_LLM_EXTRA_BODY/)
+    }
   })
 })

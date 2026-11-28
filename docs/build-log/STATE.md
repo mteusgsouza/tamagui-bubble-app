@@ -962,6 +962,14 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
+- **Tutor IA: chat pelo Workers AI** — testado no ambiente local (27/11/2026), produção
+  ainda NÃO alterada. `@cf/google/gemma-4-26b-a4b-it` com `TUTOR_LLM_EXTRA_BODY`
+  (raciocínio desligado): canário 31/31; 1º texto 0,2–0,5 s; ~26 neurônios por pergunta
+  (estimativa de ~380/dia na cota grátis de 10 mil, dividida com embeddings; amostra de 5).
+  Descartados: `qwen3-30b` (HTTP 410), `glm-4.7-flash` (timeout 45–90 s), `llama-4-scout`
+  e `llama-3.3-70b` (completam com conhecimento próprio), Gemma com raciocínio (11–60 s).
+  Ressalvas do Gemma: às vezes romaniza o japonês e deixa de citar `[n]`.
+
 - ℹ️ **Produção é IPv6-only por decisão do usuário (custo mínimo: teste e portfólio). Não
   proponha dual-stack como correção.** Todo provedor chamado pelo servidor precisa de IPv6;
   detalhes em `deploy/aws/README.md` → Máquina.

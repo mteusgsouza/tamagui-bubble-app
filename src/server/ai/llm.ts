@@ -49,6 +49,8 @@ async function request(options: ChatOptions, stream: boolean): Promise<Requested
       headers: { 'Content-Type': 'application/json', ...authHeaders(config.apiKey) },
       signal: options.signal,
       body: JSON.stringify({
+        // primeiro: o que o app define abaixo sempre vence
+        ...config.extraBody,
         model: config.model,
         messages: options.messages,
         stream,

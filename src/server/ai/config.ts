@@ -10,7 +10,13 @@
 // uma variável que mora em dois arquivos resolve diferente conforme o carregador
 // (invariante 6). Valores de dev em `.env.development`, chaves em `.env.local`.
 
-export type LlmConfig = { baseUrl: string; apiKey: string | null; model: string }
+export type LlmConfig = {
+  baseUrl: string
+  apiKey: string | null
+  model: string
+  /** parâmetros próprios do provedor, somados ao corpo do `/chat/completions` */
+  extraBody: Record<string, unknown>
+}
 export type EmbedConfig = {
   baseUrl: string
   apiKey: string | null
@@ -26,6 +32,27 @@ const clean = (value: string | undefined) => {
 /** `https://api.deepseek.com/v1/` e `https://api.deepseek.com/v1` valem o mesmo. */
 const trimSlash = (url: string) => url.replace(/\/+$/, '')
 
+// o adaptador não passa ferramentas ao modelo (isolamento entre cursos), e a configuração
+// também não pode abrir essa porta
+const TOOL_KEYS = ['tools', 'tool_choice', 'functions', 'function_call']
+
+/** `TUTOR_LLM_EXTRA_BODY`: objeto JSON. Inválido lança, como `TUTOR_EMBED_DIM`. */
+function extraBody(raw: string | null): Record<string, unknown> {
+  if (!raw) return {}
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    parsed = null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('TUTOR_LLM_EXTRA_BODY inválida: esperava um objeto JSON')
+  }
+  return Object.fromEntries(
+    Object.entries(parsed).filter(([key]) => !TOOL_KEYS.includes(key)),
+  )
+}
+
 /** `null` = sem provedor de chat configurado (o chamador devolve `no-provider`). */
 export function llmConfig(): LlmConfig | null {
   const baseUrl = clean(process.env['TUTOR_LLM_BASE_URL'])
@@ -37,6 +64,7 @@ export function llmConfig(): LlmConfig | null {
     // para qualquer outro provedor (LLM local, vLLM...) e ganha se as duas existirem
     apiKey: clean(process.env['TUTOR_LLM_API_KEY']) ?? clean(process.env['DEEPSEEK_API_KEY']),
     model,
+    extraBody: extraBody(clean(process.env['TUTOR_LLM_EXTRA_BODY'])),
   }
 }
 
