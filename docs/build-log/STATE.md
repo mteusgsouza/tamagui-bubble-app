@@ -962,6 +962,12 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
+- ✅ **React #185 em produção, corrigido e publicado (28/11/2026, `874304d`)**: com sessão,
+  abrir `/` ou `/auth/*` dava tela de erro, porque o guarda trocava o `<Slot>` pelo
+  `<Redirect>`. ⚠️ **O `bun dev` não reproduz** (nem o Playwright, que roda nele): mexeu em
+  guarda de rota ou redirecionamento, prove num build de produção local (`one build` +
+  `one serve`). Sem teste automatizado para o caso.
+
 - ✅ **Tutor IA em produção: tudo pelo Workers AI** (decisão do usuário, confirmada em
   28/11/2026; DeepSeek e Ollama são **só para teste local** — substitui a parte de
   produção da decisão 22). Publicado (commit `ba80d7d`); sem `TUTOR_LLM_API_KEY`: no mesmo
