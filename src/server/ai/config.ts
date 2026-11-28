@@ -53,6 +53,22 @@ function extraBody(raw: string | null): Record<string, unknown> {
   )
 }
 
+/**
+ * 1. `TUTOR_LLM_API_KEY`, para qualquer provedor;
+ * 2. chat e embeddings **no mesmo endereço** (Workers AI em produção): vale a chave dos
+ *    embeddings, sem repetir o token. Vem antes da DeepSeek para a chave dela nunca ser
+ *    mandada a outro provedor;
+ * 3. `DEEPSEEK_API_KEY`, o nome que o `.env.local` usa nos testes.
+ */
+function llmApiKey(baseUrl: string): string | null {
+  const own = clean(process.env['TUTOR_LLM_API_KEY'])
+  if (own) return own
+  const embedUrl = clean(process.env['TUTOR_EMBED_BASE_URL'])
+  const embedKey = clean(process.env['TUTOR_EMBED_API_KEY'])
+  if (embedKey && embedUrl && trimSlash(embedUrl) === baseUrl) return embedKey
+  return clean(process.env['DEEPSEEK_API_KEY'])
+}
+
 /** `null` = sem provedor de chat configurado (o chamador devolve `no-provider`). */
 export function llmConfig(): LlmConfig | null {
   const baseUrl = clean(process.env['TUTOR_LLM_BASE_URL'])
@@ -60,9 +76,7 @@ export function llmConfig(): LlmConfig | null {
   if (!baseUrl || !model) return null
   return {
     baseUrl: trimSlash(baseUrl),
-    // `DEEPSEEK_API_KEY` é o nome que o `.env.local` usa hoje; `TUTOR_LLM_API_KEY` vale
-    // para qualquer outro provedor (LLM local, vLLM...) e ganha se as duas existirem
-    apiKey: clean(process.env['TUTOR_LLM_API_KEY']) ?? clean(process.env['DEEPSEEK_API_KEY']),
+    apiKey: llmApiKey(trimSlash(baseUrl)),
     model,
     extraBody: extraBody(clean(process.env['TUTOR_LLM_EXTRA_BODY'])),
   }

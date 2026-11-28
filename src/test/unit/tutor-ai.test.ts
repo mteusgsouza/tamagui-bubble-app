@@ -250,6 +250,28 @@ describe('provedores', () => {
     expect(auth(1)).toBe('Bearer do-tutor')
   })
 
+  it('chat: no mesmo endereço dos embeddings vale a chave deles, nunca a da DeepSeek', async () => {
+    process.env['TUTOR_LLM_BASE_URL'] = 'https://cf.test/ai/v1/'
+    process.env['TUTOR_LLM_MODEL'] = 'm'
+    process.env['TUTOR_EMBED_BASE_URL'] = 'https://cf.test/ai/v1'
+    process.env['TUTOR_EMBED_API_KEY'] = 'do-cloudflare'
+    process.env['DEEPSEEK_API_KEY'] = 'da-deepseek'
+    const fetchSpy = vi.fn(async (_url: string, _init: RequestInit) =>
+      Response.json({ choices: [{ message: { content: 'oi' } }] }),
+    )
+    vi.stubGlobal('fetch', fetchSpy)
+    const auth = (i: number) =>
+      (fetchSpy.mock.calls[i]![1].headers as Record<string, string>)['Authorization']
+
+    await chat({ messages: [] })
+    expect(auth(0)).toBe('Bearer do-cloudflare')
+
+    // endereços diferentes: a chave dos embeddings não vaza para o provedor do chat
+    process.env['TUTOR_LLM_BASE_URL'] = 'https://outro.test/v1'
+    await chat({ messages: [] })
+    expect(auth(1)).toBe('Bearer da-deepseek')
+  })
+
   it('chat: TUTOR_LLM_EXTRA_BODY soma ao corpo, sem sobrepor o app nem passar ferramentas', async () => {
     process.env['TUTOR_LLM_BASE_URL'] = 'https://llm.test/v1'
     process.env['TUTOR_LLM_MODEL'] = 'm'
