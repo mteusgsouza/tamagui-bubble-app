@@ -962,12 +962,14 @@ Três provedores, porque cada peça tem uma exigência diferente:
 
 ## Pendências abertas
 
-- **Tutor IA: onde rodam o LLM e os embeddings em produção?** Não bloqueia o
-  desenvolvimento (Fases 23–26 rodam com DeepSeek + Ollama local), bloqueia publicar o
-  tutor. A máquina de produção (1 GB, já com Postgres e app) não aguenta modelo nenhum.
-  Caminhos: uma máquina com GPU ou bastante RAM rodando Ollama, acessível só pela rede
-  privada (o "LLM local"), ou APIs (DeepSeek no chat + uma API de embeddings). Os dois são
-  só troca de variável; trocar o modelo de embeddings reindexa sozinho (Fase 24).
+- **Tutor IA: embeddings em produção = Cloudflare Workers AI, `@cf/baai/bge-m3`**
+  (decisão do usuário, 27/11/2026; chat segue na DeepSeek, desenvolvimento segue no
+  Ollama). Motivo: medido, o bge-m3 ocupa ~1,36 GB (a máquina tem 1 GB) e, em 2 vCPUs,
+  indexa ~7,5 s por trecho. Cota grátis ~9,3 M tokens/dia; a Cloudflare declara não reter
+  nem treinar com o conteúdo. ⚠️ **Ainda não provado contra a API real**: falta o token de
+  Workers AI (`TUTOR_EMBED_API_KEY` no `.env.local`; o do R2 não serve) e rodar
+  `bun run:dev scripts/tutor-embed-check.ts` (rota compatível com OpenAI, 1024 dims, lote
+  de 32, `TUTOR_MIN_SCORE`). O script só foi testado contra o próprio Ollama.
 
 - **Produção: o que falta para o app funcionar de ponta a ponta.**
   1. **Rotar a senha do Neon** — ela foi exposta em texto. Trocar no painel e atualizar
