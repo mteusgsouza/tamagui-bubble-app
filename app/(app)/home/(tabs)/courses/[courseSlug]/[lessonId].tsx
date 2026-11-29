@@ -190,16 +190,16 @@ const LessonBody = ({
 
       {course?.tutor?.allowed ? (
         <XStack gap="$2" flexWrap="wrap">
-          <Link href={`/home/courses/${courseSlug}/tutor?lessonId=${lesson.id}` as any} data-testid="ask-tutor">
-            <Button size="$3" variant="outlined">
+          <Link href={`/home/courses/${courseSlug}/tutor?lessonId=${lesson.id}` as any}>
+            {/* o id vai no Button: em <Link> o data-testid não chega ao DOM */}
+            <Button size="$3" variant="outlined" data-testid="ask-tutor">
               Perguntar ao tutor sobre esta aula
             </Button>
           </Link>
           <Link
             href={`/home/courses/${courseSlug}/tutor?lessonId=${lesson.id}&tab=summary` as any}
-            data-testid="summarize-lesson"
           >
-            <Button size="$3" variant="outlined">
+            <Button size="$3" variant="outlined" data-testid="summarize-lesson">
               Resumir esta aula
             </Button>
           </Link>

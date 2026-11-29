@@ -99,3 +99,26 @@ Fim da série do tutor. Antes do deploy: `docker compose up -d --build db` (com 
 não envia o `docker-compose.yml` nem a pasta `postgres/` ao servidor e não reconstrói o banco, e o Ollama
 (embeddings) **não existe** no `deploy/aws/docker-compose.yml`: onde os modelos rodam em produção segue em
 aberto (`STATE`, pendências). Agendador para `tutor-ingest` e `expire-subscriptions` continua faltando.
+
+## Terceira passada: pendências fechadas (28/11/2026)
+
+`bun dev`, navegador embutido **visível** (sem `document.hidden`), conta Assinante, curso `aquisicao-sem-anuncio`:
+
+- ✅ **Largura de celular (375×812, web)**: abas cabem, compositor acima da barra de baixo, resposta em stream
+  e fontes legíveis. Celular *nativo* (`expo/fetch`) segue fora de escopo
+- ✅ **Clique e digitação reais** (eventos de mouse/teclado, não `.click()`): enviar, Enter, trocar de aba,
+  buscar referências, "Resumir esta aula" saindo da aula
+- 🔧 **Corrigido: matrícula revogada com a tela aberta não trocava a tela para o estado bloqueado.** O 403 chegava
+  certo ("Comece o curso para conversar com o tutor.", pergunta de volta ao campo), mas `useTutorChat` invalidava
+  só `keys.courses()` (`['u', id, 'courses']`) e a tela lê `keys.course(slug)` (`['u', id, 'course', slug]`):
+  prefixos diferentes, a tela nunca relia. Agora invalida os dois, e a tela vira "Comece o curso primeiro" + "Ir
+  para o curso" sozinha. Valia também para o plano do tutor perdido (a prova de 20/11 viu só a mensagem de erro)
+- 🔧 **Referências deduplicadas**: `toReferences` deixa um cartão por (documento, página), o mais relevante, na
+  ordem da busca. Teste unitário; os dados locais não têm dois trechos no mesmo par, então na tela não aparece
+- 🔧 **`data-testid` de "Perguntar ao tutor…" e "Resumir esta aula" saiu do `<Link>` para o `Button`**: conferido
+  no DOM
+- **358 testes**; tsc limpo
+
+Segue aberto: `expo/fetch` e layout no app nativo (fora de escopo), `curl -N` pelo domínio real (depende de
+ligar o tutor num curso em produção), Referências sem paginação, sem teste Playwright da tela. A pendência de LGPD
+da DeepSeek perdeu o objeto: o chat de produção roda no Cloudflare Workers AI.

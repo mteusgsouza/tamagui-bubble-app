@@ -13,10 +13,11 @@ import {
   renderSources,
   SYSTEM_PROMPT,
 } from '~/server/tutor/prompt'
-import { scopedChunks } from '~/server/tutor/retrieve'
+import { scopedChunks, toReferences } from '~/server/tutor/retrieve'
 import { planSummary } from '~/server/tutor/summaryPlan'
 
 import type { PromptSource } from '~/server/tutor/citations'
+import type { Hit } from '~/server/tutor/retrieve'
 import type { TutorScope } from '~/server/tutor/scope'
 
 const src = (n: number, extra: Partial<PromptSource> = {}): PromptSource => ({
@@ -210,5 +211,29 @@ describe('scopedChunks (a relação que a busca lê)', () => {
   })
   it('o documento tem de ser do mesmo curso que o trecho', () => {
     expect(q.sql).toContain('d."courseId" = c."courseId"')
+  })
+})
+
+describe('toReferences', () => {
+  const hit = (documentId: string, page: number | null, content: string): Hit =>
+    ({
+      documentId,
+      page,
+      content,
+      title: documentId,
+      lessonId: page === null ? documentId : null,
+      headline: content,
+      ftsRank: 1,
+    }) as unknown as Hit
+
+  it('um cartão por documento e página, mantendo o primeiro (mais relevante)', () => {
+    const refs = toReferences([
+      hit('aula-1', null, 'melhor da aula'),
+      hit('pdf', 3, 'p3 a'),
+      hit('aula-1', null, 'outro da aula'),
+      hit('pdf', 4, 'p4'),
+      hit('pdf', 3, 'p3 b'),
+    ])
+    expect(refs.map((r) => r.snippet)).toEqual(['melhor da aula', 'p3 a', 'p4'])
   })
 })

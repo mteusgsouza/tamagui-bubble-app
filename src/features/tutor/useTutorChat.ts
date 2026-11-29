@@ -160,8 +160,11 @@ export function useTutorChat(courseId: string, lessonId: string | null) {
         const code = err instanceof ApiError ? err.code : 'internal'
         setError({ code, message: apiMessage(err, TUTOR_MESSAGES) })
         // acesso mudou (matrícula revogada, plano vencido): o curso na tela tem de saber
+        // A tela lê `keys.course(slug)`, que NÃO é prefixado por `keys.courses()` ('course' ≠
+        // 'courses'): invalidar só a lista deixava a tela com o estado velho.
         if (err instanceof ApiError && err.status === 403) {
           void client.invalidateQueries({ queryKey: keys.courses() })
+          void client.invalidateQueries({ queryKey: [...keys.root, 'course'] })
         }
       } finally {
         if (abortRef.current === abort) abortRef.current = null

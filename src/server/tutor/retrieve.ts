@@ -215,14 +215,27 @@ export type Reference = {
   snippet: string
 }
 
-export const toReferences = (hits: Hit[]): Reference[] =>
-  hits.map((h) => ({
+/**
+ * Um cartão por **(documento, página)**: vários trechos da mesma aula (página `null`) ou da
+ * mesma página de PDF repetiam o título na tela. Os hits já vêm do melhor para o pior, então
+ * fica o primeiro de cada par — o mais relevante — e a ordem se mantém.
+ */
+export const toReferences = (hits: Hit[]): Reference[] => {
+  const seen = new Set<string>()
+  const unique = hits.filter((h) => {
+    const key = `${h.documentId}:${h.page ?? ''}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return unique.map((h) => ({
     documentId: h.documentId,
     title: h.title,
     page: h.page,
     lessonId: h.lessonId,
     snippet: h.ftsRank !== null ? h.headline.replace(/<\/?b>/g, '') : snippetOf(h.content),
   }))
+}
 
 export type SummaryTarget = { type: 'lesson' | 'document'; id: string }
 

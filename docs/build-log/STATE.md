@@ -9,8 +9,9 @@
 | | |
 |---|---|
 | Última fase concluída | **Fase 26 — Tutor IA: tela do aluno** ([handoff](./handoffs/26-tutor-tela-do-aluno.md)), fecha a série 23–26, sobre a [25](./handoffs/25-tutor-chat-servidor.md) e a [24](./handoffs/24-tutor-ingestao.md) e a [23](./handoffs/23-tutor-fundacao.md) — provadas em runtime em 20/11/2026. Antes delas: Fase 22, parte e-mail ([handoff](./handoffs/22-aviso-de-conteudo-novo.md)) |
-| Último trabalho entregue | **Composer, mídia e contas de teste** (01/11/2026, commit `6616078`) — prévia do post, ponto focal da foto, admin no celular e 4 contas de teste com atalho no login. [handoff](./handoffs/composer-midia.md) |
-| Próxima fase | Série do tutor fechada; **deploy só no fim** (ver pendências de produção no [handoff 26](./handoffs/26-tutor-tela-do-aluno.md)). Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
+| Último trabalho entregue | **Tutor IA publicado em produção** (27–28/11/2026, último commit `39288b3`) — banco com pgvector, embeddings e chat pelo Cloudflare Workers AI, e três correções que só o build de produção mostrava: React #185 com sessão em `/` e `/auth/*`, 404 em rota com parâmetro (nomes NTFS na imagem) e romaji nas respostas. Detalhe em "Pendências abertas". Antes: composer, mídia e contas de teste (01/11/2026, [handoff](./handoffs/composer-midia.md)) |
+| Produção | **No ar e atualizada** (`bash scripts/deploy.sh`; Lightsail IPv6-only com app + Postgres + Caddy, mídia no R2). ⚠️ O tutor **nunca foi usado de ponta a ponta no site**: não há curso com tutor ligado em produção, e o `curl -N` do stream pelo domínio real não foi feito |
+| Próxima fase | Ligar o tutor num curso em produção e provar no site (é o que a demo precisa). Fora do tutor: Fase 14 (e-mail transacional) ou 15/16/17 — ver [`INDEX.md`](./INDEX.md) |
 | Fases novas | **18 a 22** planejadas (a 18 está entregue) em 01/11/2026 — editor de aula, matrícula e acesso, curso avulso, certificado, aviso de conteúdo novo. Caminho crítico **18 → 19 → 20**; ver [`INDEX.md`](./INDEX.md) |
 | Tutor IA | **23 a 26** planejadas em 18/11/2026 — tutor por curso com RAG, preso ao material do curso. Em série **23 → 24 → 25 → 26**, independente das 14–17. **A 23, 24, 25 e 26 estão prontas e provadas em runtime (20/11/2026)** ([23](./handoffs/23-tutor-fundacao.md), [24](./handoffs/24-tutor-ingestao.md), [25](./handoffs/25-tutor-chat-servidor.md), [26](./handoffs/26-tutor-tela-do-aluno.md)). Decisões 21–23 abaixo; [`INDEX.md`](./INDEX.md) |
 | Validar no navegador | 11–13 nunca foram clicadas. **Ficou mais barato**: há 4 contas de teste (Criador, Admin, Assinante, Visitante) com atalho de um clique na tela de login |
@@ -26,10 +27,11 @@ como cobrar ninguém.** Ordem, paralelismo e os pré-requisitos humanos estão n
 Estado real da Fase 26:
 
 - ✅ **tela do tutor** em `courses/[courseSlug]/tutor`: conversa em stream com `[n]` tocáveis e fontes, Resumir (aulas + documentos), Referências, conversas anteriores; entradas no curso e na aula; `CourseDTO.tutor` (estado por `tutorAccess`) e `GET /api/tutor/<id>/materials`
-- ✅ **350 testes**; tsc limpo
+- ✅ **358 testes**; tsc limpo
+- ✅ **28/11, pendências fechadas** ([handoff](./handoffs/26-tutor-tela-do-aluno.md), "Terceira passada"): largura de celular na web, clique real com o painel visível, Referências deduplicadas, `data-testid` na aula; **corrigido** o 403 que não trocava a tela para o estado bloqueado (invalidava `courses`, a tela lê `course`)
 - ✅ **27/11, build de produção local**: canário 31/31, "Parar", 429, resumo de documento, stream e abort atrás de um Caddy local; corrigidos o compositor flutuante, o Markdown cru e o cancelamento do SSE. ⚠️ no `bun dev` o abort **não chega** ao servidor
 - ✅ **provado no navegador web** (stream incremental, fonte certa, resumo, referências, "não encontrei", plano do tutor perdido com a tela aberta, bloqueios por plano e por visitante)
-- ⚠️ não provado (celular fora de escopo por ora): `expo/fetch`, layout de celular, stream no domínio real; clique humano (a automação roda com `document.hidden`)
+- ⚠️ não provado (celular nativo fora de escopo por ora): `expo/fetch` e layout no app nativo; stream no domínio real (depende de ligar o tutor num curso em produção)
 
 Estado real da Fase 25:
 
@@ -58,8 +60,8 @@ Estado real da Fase 23:
 - ✅ adaptadores `src/server/ai/` (`llm`, `embeddings`, parser de SSE); sem provedor devolvem `no-provider`, dimensão errada **lança**
 - ✅ **282 testes** (+30); tsc limpo
 - ✅ **provado em runtime**: migrations em pg17 (`vector` 0.8.7, `tutorChunk`, FK composta, `tsv` gerada); `tutor-smoke.ts` com DeepSeek e `bge-m3` reais; stream do One a 1 evento/s; **imagem de produção construída** (Postgres 17.12 musl + pgvector 0.8.0, `CREATE EXTENSION` e distância de cosseno ok)
-- ⚠️ **stream atrás do Caddy**: provado num Caddy local em 27/11; falta o domínio real — repetir o `curl -N` depois do deploy
-- 🔴 **Produção: o `deploy.sh` não reconstrói o banco.** Antes do próximo deploy é preciso `docker compose up -d --build db` na Lightsail (com `backup.sh` antes); sem a imagem com pgvector a migration falha e o app novo não sobe. A imagem já foi construída e testada localmente
+- ⚠️ **stream atrás do Caddy**: provado num Caddy local em 27/11 e de dentro do container de produção (28/11); falta o `curl -N` pelo domínio real
+- ~~🔴 **Produção: o `deploy.sh` não reconstrói o banco.**~~ **Resolvido em 27/11/2026**: o banco de produção já é `bubble-postgres:17-pgvector`, e o `deploy.sh` passou a rodar `docker compose up -d --wait db` antes das migrations (recria o `db` só se o serviço mudou no compose)
 - ⚠️ `TUTOR_*` não estão no bloco `env` do `package.json` (de propósito, invariante 6) — lidas por `src/server/ai/config.ts`
 
 Estado real da Fase 22:
@@ -771,31 +773,20 @@ bloqueio de build.
 
 ## Produção
 
-🔴 **Reconstruir o replica do zero-cache derruba os clientes já abertos — e o sintoma
-engana.** Acontecido em 14/09/2026, ao publicar as Fases 11–13.
-
-O navegador guarda estado do Zero em `replicache-dbs-v0` (IndexedDB). Quando o replica
-nasce de novo, esse estado aponta para algo que não existe mais e o cliente entra em
-**laço de remontagem**: `[client] start` repetido, `React #185` (*maximum update depth*)
-capturado pelo error boundary, e uma rajada de `/api/auth/get-session` — foram **187
-chamadas**, em pares a cada ~6 s, que parecem polling e não são. Junto vêm queries de
-5 a 9 s ("Slow query materialization").
-
-Diagnóstico em um passo: **limpar o IndexedDB e o localStorage** do site. Se o
-`get-session` cair para **1**, era isto. Foi medido nos dois estados.
-
-⚠️ Quem nunca visitou antes do deploy não é afetado. Quem visitou precisa de um
-"limpar dados do site" — não há recuperação automática hoje: o `onClientStateNotFound` de
-`src/zero/client.tsx` existe para este caso e **não disparou**, o app entrou em laço em vez
-de mostrar o "Sync Error". Lacuna de robustez conhecida.
-
-Três provedores, porque cada peça tem uma exigência diferente:
+Topologia atual (desde a saída do Zero, 23/09/2026; detalhe em `deploy/aws/README.md`):
 
 | peça | onde | por quê |
 |---|---|---|
-| app server + zero-cache | **AWS Lightsail** (`deploy/aws/`) | uma máquina, um Caddy, dois subdomínios |
-| Postgres | **Neon** (`sa-east-1`) | free tier serve |
+| app + Postgres 17 com pgvector + Caddy | **AWS Lightsail** (`deploy/aws/`), **IPv6-only** | uma máquina; o banco não sai para a internet; backup por `backup.sh` (local + R2) |
 | mídia | **Cloudflare R2** | PUT direto do navegador, com CORS por origem |
+| tutor IA (embeddings e chat) | **Cloudflare Workers AI** | tem IPv6; o `bge-m3` não cabe na máquina de 1 GB |
+
+- ~~🔴 **Reconstruir o replica do zero-cache derruba os clientes já abertos.**~~ **Histórico
+  (14/09/2026):** vale só para quem ainda tiver estado velho do Zero em `replicache-dbs-v0`
+  no navegador; o Zero saiu do app. O React #185 de 28/11/2026 é **outra causa** (guarda de
+  rota, ver "Pendências abertas").
+- ~~Postgres no **Neon**, URL sem `-pooler`, replicação lógica, `ZERO_UPSTREAM_DB`~~ —
+  **histórico**: o Neon e o zero-cache saíram em 23/09/2026 (ver "Migração: o Zero saiu").
 
 - 🔴 **O Fly saiu.** O trial dura 7 dias e não deixa cadastrar domínio próprio — e sem
   domínio não existe login com Google. `deploy/fly-*.toml` ficam no repo como referência.
@@ -806,26 +797,18 @@ Três provedores, porque cada peça tem uma exigência diferente:
   200 (não importa nada) e toda rota com auth ou banco dava 500. E `@rocicorp/zero` e
   `on-zero` **precisam** ser externos (compartilham um Symbol que tem que ser a mesma
   instância). Por isso `vite.config.ts` fica no alvo Node e o app roda em container.
-- 🔴 **A URL do Neon: use a direta, sem `-pooler`, nos dois.** O pooler é PgBouncer em
-  modo transação e não suporta replicação lógica — o zero-cache falha parecendo erro de
-  permissão. E o app aqui é um container único e duradouro, com pool próprio: o pooler só
-  fazia falta em serverless, onde cada função abria conexão nova.
-- 🔴 **A replicação lógica vem desligada no Neon** (*Settings → Logical Replication*).
-  Sem ela o zero-cache morre no boot com `wal_level = logical (currently: replica)`, que
-  não diz onde se resolve. E os bancos `zero_cvr` e `zero_cdb` precisam ser criados à mão:
-  o zero-cache cria os schemas dentro deles, não os bancos.
-- 🔴 **No app server a URL vai em DUAS variáveis com o mesmo valor:** `DATABASE_URL` e
-  `ZERO_UPSTREAM_DB`. Parece redundante e não é — `src/zero/server.ts` lê `process.env`
-  **direto**, sem passar pelo `env-server.ts`, então o fallback de lá não o alcança.
-  Faltando a segunda, `/api/zero/pull` e `/api/zero/push` respondem **404** (não 500): o
-  One não registra rota cujo módulo não carrega.
-- ⚠️ **As `VITE_*` são embutidas no build**, não lidas em runtime. Trocar o host do
-  zero-cache exige reconstruir **e** republicar a imagem, não só mexer no `app.env`.
+- ⚠️ **As `VITE_*` são embutidas no build**, não lidas em runtime (`VITE_MASTER_USER_ID`
+  inclusive, que o `deploy.sh` injeta). Trocar uma exige reconstruir **e** republicar a
+  imagem, não só mexer no `app.env`.
 - ⚠️ **A imagem do app é construída na máquina de desenvolvimento**, não na instância: o
-  `Dockerfile` roda `bun install`, que não cabe em 1 GB de RAM. Vai por registry (ghcr.io).
+  `Dockerfile` roda `bun install`, que não cabe em 1 GB de RAM. Vai pelo **Docker Hub**
+  (o `deploy.sh` faz tudo).
+- ⚠️ **O build sai na WSL sobre NTFS**, que grava `:` como U+F03A; o `Dockerfile` roda
+  `scripts/restore-ntfs-names.mjs` para as rotas com parâmetro não darem 404. Servir o
+  build pela própria WSL não reproduz o defeito: prove na imagem.
 - Diagnóstico em produção: `GET /api/health?diag=<CRON_SECRET>` — devolve ping real no
   banco e o estado de cada variável, com timeout de 4s para não pendurar o health check.
-- Migrations contra o Neon: `bun migrate` **não funciona** (`import.meta.glob is not a
+- Migrations fora do `bun dev`: `bun migrate` **não funciona** (`import.meta.glob is not a
   function`). Use `bun migrate:build` e depois, de `src/database`,
   `RUN=1 ALLOW_MISSING_ENV=1 node migrate-dist.js`.
 - **Acesso de teste: `DEMO_LOGIN_ENABLED="1"` no `app.env`** mostra *Entrar com a conta
@@ -986,7 +969,8 @@ Três provedores, porque cada peça tem uma exigência diferente:
   (estimativa de ~380/dia na cota grátis de 10 mil, dividida com embeddings; amostra de 5).
   Descartados: `qwen3-30b` (HTTP 410), `glm-4.7-flash` (timeout 45–90 s), `llama-4-scout`
   e `llama-3.3-70b` (completam com conhecimento próprio), Gemma com raciocínio (11–60 s).
-  Ressalvas do Gemma: às vezes romaniza o japonês e deixa de citar `[n]`.
+  Ressalvas do Gemma: às vezes deixa de citar `[n]`; o romaji caiu de 25 para 1 em 7
+  perguntas com o prompt de `35b035e`, mas não zerou.
 
 - ℹ️ **Produção é IPv6-only por decisão do usuário (custo mínimo: teste e portfólio). Não
   proponha dual-stack como correção.** Todo provedor chamado pelo servidor precisa de IPv6;
@@ -1007,19 +991,15 @@ Três provedores, porque cada peça tem uma exigência diferente:
   compatível com OpenAI, 1024 dims, lote de 32 × 3200 em 2,6 s, cosseno contra o Ollama
   1,0000 no mesmo texto, `TUTOR_MIN_SCORE=0.45` continua valendo. Com o dev server
   apontado para a Cloudflare (temporário): reindex automático 6/6, calibragem (coberta
-  ≥ 0,514 · fora ≤ 0,387) e canário 31/31. Falta só levar o token ao `app.env` do servidor.
+  ≥ 0,514 · fora ≤ 0,387) e canário 31/31. O token já está no `app.env` do servidor
+  (publicado em 28/11/2026, ver o item do Workers AI acima).
 
-- **Produção: o que falta para o app funcionar de ponta a ponta.**
-  1. **Rotar a senha do Neon** — ela foi exposta em texto. Trocar no painel e atualizar
-     `DATABASE_URL` + `ZERO_UPSTREAM_DB` no `bubble-app` e as três URLs no zero-cache.
-  2. **Ligar a replicação lógica no Neon** — sem isso o zero-cache não sobe.
-  3. ~~Dual-stack~~ — descartado: IPv6-only é decisão (ver acima).
-  4. **Subir os três containers** (`deploy/aws/README.md`), o que inclui construir e
-     publicar a imagem do app no ghcr.io.
-  5. ~~Registro `A`~~ — não se aplica sem IPv4.
-  6. **`VITE_MASTER_USER_ID` de produção está vazio.** O id só existe depois do primeiro
-     login real do criador; com ele vazio **o feed de produção abre vazio**. Capturar o
-     id no banco, reconstruir e republicar a imagem.
+- ~~**Produção: o que falta para o app funcionar de ponta a ponta.**~~ **Vencido**: a lista
+  (Neon, replicação lógica, zero-cache, imagem no ghcr.io, `VITE_MASTER_USER_ID` vazio) é
+  de antes de 23/09/2026. Produção roda na Lightsail com o banco local, a imagem vai pelo
+  Docker Hub e o `deploy.sh` injeta o `VITE_MASTER_USER_ID`. Sobra uma coisa: **a senha
+  do Neon foi exposta em texto** — se o projeto antigo do Neon ainda existir, apagá-lo ou
+  trocar a senha (não foi conferido).
 - ~~**`VITE_MASTER_USER_ID` está vazio.**~~ **Preenchido** em `.env.development`
   (`demo-user-id`) desde a Fase 4 — a pendência estava obsoleta. Fica o aviso: **com ele
   vazio o feed abre vazio**, e isso é o comportamento correto, não bug.
@@ -1111,7 +1091,7 @@ Três provedores, porque cada peça tem uma exigência diferente:
 - [`handoffs/09-billing.md`](./handoffs/09-billing.md)
 - [`handoffs/10-auth.md`](./handoffs/10-auth.md)
 - [`handoffs/24-tutor-ingestao.md`](./handoffs/24-tutor-ingestao.md) — tutor IA, ingestão (20/11/2026; provado em runtime)
-- [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provado em runtime, falta o stream atrás do Caddy)
+- [`handoffs/23-tutor-fundacao.md`](./handoffs/23-tutor-fundacao.md) — tutor IA, fundação (20/11/2026; provado em runtime, falta o `curl -N` pelo domínio real)
 - [`handoffs/15-apk-android.md`](./handoffs/15-apk-android.md) — em andamento
 - [`handoffs/composer-midia.md`](./handoffs/composer-midia.md) — composer, mídia e contas
   de teste (01/11/2026, commit `6616078`). **Leia antes da Fase 18**: é o "Contrato pro
