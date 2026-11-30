@@ -62,10 +62,9 @@ revisão de 30/11/2026 (itens 5 a 9 do plano).
 
 ## NÃO provado
 
-- 🔴 **Navegador não foi testado.** Nada de tela foi aberto: a data nas mensagens e na lista de conversas, "Voltar
-  ao curso" desabilitado, o descarte esperando o salvamento e o aviso de material apagado (itens 4, 7 e 8) só
-  passaram por `tsc`; os itens 7 e 8 não têm teste automatizado (são lógica de componente).
-- A linha de data na lista de conversas está dentro do mesmo `Pressable` do título; o layout não foi visto.
+- ~~Navegador não foi testado~~ — provado depois, ver "Provado no navegador". Continua sem prova: o descarte
+  ao **desmontar** a tela com salvamento em voo (difícil de forçar à mão; a ordem foi conferida na leitura do
+  código), o diálogo de arquivo do SO, e o app nativo.
 - A regra de `listMaterials` é provada no smoke (banco real), não em teste unitário.
 - 🔴 **Item 10 (produção) PENDENTE.** Nunca houve DELETE em produção. Depois do deploy: aula descartável (criar,
   anexar arquivo e vídeo, apagar a aula, conferir os objetos), procurar `[r2] DELETE falhou` nos logs; se o token
@@ -78,7 +77,29 @@ está em uso (`postMedia`, capa, `lesson.mediaId`, `tutorDocument`) — antes, u
 rodada e ocuparia vaga do limite de 100. Conferida a ordem no descarte do desmonte: o `save` registra o `await` da
 requisição antes do desmonte, então marca `saved: true` na ref antes de o descarte ler a lista.
 
+## Provado no navegador (30/11/2026, `bun dev` local, navegador do app)
+
+O seletor de arquivo do SO foi substituído por um interceptador de `HTMLInputElement.click` que entrega um
+`File` (o mesmo atalho da Fase 24); o resto é o fluxo real, com R2 e embeddings de verdade. Banco e bucket
+conferidos por script a cada passo.
+
+- **Aluno (Assinante):** pergunta nova mostra "30/11/2026 às 00:19" na pergunta e na resposta; lista de conversas
+  com a data de cada uma; conversa antiga reaberta mostra a hora gravada no servidor (28/11, 22:46).
+- **Editor da aula (Criador), aula descartável:** dois `.md` enviados → no R2 e **nenhum** `tutorDocument`; "Tirar"
+  o errado → linha e objeto apagados na hora; "Salvar" → só o certo vira documento, indexado (1 trecho), e o texto
+  da aula também; "Voltar ao curso" travado durante o salvar (lido no meio da requisição) e livre depois.
+- **`listMaterials`:** aula em rascunho → lista vazia; publicada → o material aparece.
+- **Item 8:** material apagado pela rota da tela do curso com o editor aberto → "Salvar" mostra "Um material foi
+  apagado em outra tela…" e a lista do rascunho é atualizada.
+- **Trocar a mídia da aula** (foto → outra foto): a antiga sai do banco e do R2.
+- **Apagar a aula** pela grade: aula, documentos, trechos e as 4 mídias do teste apagados.
+
+Achado durante o teste, fora do escopo: o **"remover" da grade apaga a aula na hora, sem confirmação** — e agora
+leva junto os arquivos do R2, sem volta. O diálogo de sair da conta tem o botão "Confirm" em inglês.
+
 ## Conhecido e NÃO resolvido
+
+- 🔴 "remover" aula sem confirmação (ver acima): pedir confirmação antes de apagar.
 
 - Item 8 trata todo `not-found` do salvar com materiais como "material apagado em outra tela"; se a causa for a
   própria aula apagada, o aviso engana até a tela cair em "Aula não encontrada".
