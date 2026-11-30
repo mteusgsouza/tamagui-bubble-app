@@ -1,58 +1,79 @@
-// Ordem do currículo — as contas por trás das setas ↑ ↓.
+// Ordem do currículo — as contas por trás do arrastar e soltar.
 //
-// Puro, sem I/O: é o que permite testar os casos de borda sem banco nem tela.
+// Puro, sem I/O (e sem `@dnd-kit`: o servidor também importa este arquivo): é o que
+// permite testar os casos de borda sem banco nem tela.
 //
 // `lesson.order` é **global no curso** (é ele que define "AULA 3 DE 24"), mas a tela
-// mostra as aulas agrupadas por módulo. Subir uma aula, então, é trocá-la com a vizinha
-// **do mesmo grupo** na lista global — não com a de cima, que pode ser de outro módulo.
+// mostra as aulas agrupadas por módulo. Soltar uma aula numa nova posição reordena só o
+// **grupo dela** (um módulo, ou as "fora de módulo"): as vagas que o grupo ocupa na lista
+// global são reaproveitadas, e as aulas de outros módulos não saem do lugar.
 
 export type OrderedLesson = { id: string; moduleId?: string | null; order: number }
 
 const byOrder = <T extends { order: number; id: string }>(a: T, b: T) =>
   a.order - b.order || a.id.localeCompare(b.id)
 
-export type Direction = 'up' | 'down'
+/** Move o item de `from` para `to`, empurrando os do meio (como o `arrayMove` do dnd-kit). */
+const moveItem = <T>(list: readonly T[], from: number, to: number): T[] => {
+  const next = [...list]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item!)
+  return next
+}
 
 /**
- * A nova ordem das aulas (lista de ids) depois de mover `id` uma casa dentro do módulo
- * dele, ou `null` quando não há para onde ir (primeira subindo, última descendo, aula
- * que não existe).
+ * A nova ordem global das aulas (lista **completa** de ids, como o servidor exige) depois
+ * de soltar `activeId` na posição de `overId`. `null` quando não há o que gravar: algum id
+ * não existe, `over` é de **outro módulo** (aula só se move dentro do próprio) ou soltou
+ * no mesmo lugar.
  */
-export function moveLesson(
+export function reorderWithinModule(
   lessons: readonly OrderedLesson[],
-  id: string,
-  direction: Direction,
+  activeId: string,
+  overId: string,
 ): string[] | null {
+  if (activeId === overId) return null
+
   const sorted = [...lessons].sort(byOrder)
-  const from = sorted.findIndex((item) => item.id === id)
-  if (from < 0) return null
+  const active = sorted.find((item) => item.id === activeId)
+  const over = sorted.find((item) => item.id === overId)
+  if (!active || !over) return null
 
-  const group = sorted[from]!.moduleId ?? null
-  const step = direction === 'up' ? -1 : 1
+  const group = active.moduleId ?? null
+  if ((over.moduleId ?? null) !== group) return null
 
-  let to = from + step
-  while (to >= 0 && to < sorted.length && (sorted[to]!.moduleId ?? null) !== group) to += step
-  if (to < 0 || to >= sorted.length) return null
+  // posições globais que o grupo ocupa, e os ids do grupo nessa mesma sequência
+  const slots: number[] = []
+  const members: string[] = []
+  sorted.forEach((item, index) => {
+    if ((item.moduleId ?? null) === group) {
+      slots.push(index)
+      members.push(item.id)
+    }
+  })
 
+  const reordered = moveItem(members, members.indexOf(activeId), members.indexOf(overId))
   const ids = sorted.map((item) => item.id)
-  ;[ids[from], ids[to]] = [ids[to]!, ids[from]!]
+  slots.forEach((slot, i) => {
+    ids[slot] = reordered[i]!
+  })
   return ids
 }
 
-/** O mesmo para módulos: troca com o vizinho imediato. */
-export function moveModule(
+/** O mesmo para módulos: a lista nova de ids, ou `null` (id inexistente ou mesmo lugar). */
+export function reorderModuleList(
   modules: readonly { id: string; order: number }[],
-  id: string,
-  direction: Direction,
+  activeId: string,
+  overId: string,
 ): string[] | null {
-  const sorted = [...modules].sort(byOrder)
-  const from = sorted.findIndex((item) => item.id === id)
-  const to = from + (direction === 'up' ? -1 : 1)
-  if (from < 0 || to < 0 || to >= sorted.length) return null
+  if (activeId === overId) return null
 
-  const ids = sorted.map((item) => item.id)
-  ;[ids[from], ids[to]] = [ids[to]!, ids[from]!]
-  return ids
+  const ids = [...modules].sort(byOrder).map((item) => item.id)
+  const from = ids.indexOf(activeId)
+  const to = ids.indexOf(overId)
+  if (from < 0 || to < 0) return null
+
+  return moveItem(ids, from, to)
 }
 
 /**

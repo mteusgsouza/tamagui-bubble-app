@@ -1,5 +1,21 @@
+import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { Link } from 'one'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { SizableText, XStack, YStack } from 'tamagui'
 
 import { adminCourses } from '~/data/client/api'
@@ -10,10 +26,17 @@ import { Button } from '~/interface/buttons/Button'
 import { Pressable } from '~/interface/buttons/Pressable'
 import { dialogConfirm } from '~/interface/dialogs/actions'
 import { Input } from '~/interface/forms/Input'
+import { showToast } from '~/interface/toast/helpers'
 
-import { moveLesson, moveModule } from './lessonOrder'
+import { reorderModuleList, reorderWithinModule, sequenceLessons } from './lessonOrder'
 
-import type { Direction } from './lessonOrder'
+import type {
+  DndContextProps,
+  DragEndEvent,
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+} from '@dnd-kit/core'
+import type { CSSProperties, ReactNode } from 'react'
 
 type ModuleRow = { id: string; title: string; order: number }
 type LessonRow = {
@@ -32,11 +55,72 @@ type LessonRow = {
  *
  * ⚠️ **`lesson.order` é global no curso, não por módulo.** É ele que define
  * "AULA 3 DE 24" e a "próxima aula" (`lessonPosition`/`lessonAfter` em
- * `~/features/courses/courseStats`). As setas ↑ ↓ trocam a aula com a vizinha **do mesmo
- * módulo** (`moveLesson`) e o servidor regrava a numeração inteira numa transação — sem
- * buraco e sem empate. Reordenar assim preserva o progresso de quem assistiu; apagar e
- * recriar não preservava (`lessonProgress` é `cascade`).
+ * `~/features/courses/courseStats`). Arrastar uma aula pela alça `⋮⋮` reordena só o
+ * **módulo dela** (`reorderWithinModule`) e o servidor regrava a numeração inteira numa
+ * transação — sem buraco e sem empate. Reordenar assim preserva o progresso de quem
+ * assistiu; apagar e recriar não preservava (`lessonProgress` é `cascade`).
+ *
+ * **Otimista.** A ordem nova aparece na hora (`override`, por cima do que veio do
+ * servidor) e a lista completa de ids vai para a API. Se a gravação falhar, o `override`
+ * volta ao que era e um toast avisa. O `override` sai sozinho quando os dados
+ * revalidados já trazem a mesma ordem. Só uma gravação de ordem por vez: enquanto uma
+ * está em voo, as alças ficam desligadas.
+ *
+ * Um `DndContext` para os módulos e **um por módulo** para as aulas (e um para as soltas):
+ * é isso que impede soltar uma aula em outro módulo — nem existe alvo lá.
  */
+
+/** A ordem local, enquanto o servidor ainda não devolveu a nova. */
+type Override = { moduleIds?: string[]; lessonIds?: string[] }
+
+const sortedIds = (rows: readonly { id: string; order: number }[]) =>
+  [...rows]
+    .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+    .map((row) => row.id)
+
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, index) => id === b[index])
+
+/** `ids` só vale se for exatamente o conjunto de `rows` (aula criada/apagada invalida). */
+const fits = (rows: readonly { id: string }[], ids: readonly string[]) =>
+  ids.length === rows.length && rows.every((row) => ids.includes(row.id))
+
+const applyOrder = <T extends { id: string; order: number }>(
+  rows: T[],
+  ids: string[] | undefined,
+): T[] => {
+  if (!ids || !fits(rows, ids)) return rows
+  return rows.map((row) => ({ ...row, order: ids.indexOf(row.id) }))
+}
+
+/** Textos do leitor de tela em português (o padrão do dnd-kit é inglês). */
+const accessibilityFor = (labelOf: (id: string) => string): DndContextProps['accessibility'] => ({
+  screenReaderInstructions: {
+    draggable:
+      'Para reordenar, aperte espaço ou Enter, use as setas para mover e aperte espaço ou Enter de novo para soltar. Esc cancela.',
+  },
+  announcements: {
+    onDragStart: ({ active }) => `Você pegou ${labelOf(String(active.id))}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${labelOf(String(active.id))} está sobre ${labelOf(String(over.id))}.`
+        : `${labelOf(String(active.id))} não está sobre nenhum item.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `${labelOf(String(active.id))} foi solto na posição de ${labelOf(String(over.id))}.`
+        : `${labelOf(String(active.id))} foi solto no lugar de origem.`,
+    onDragCancel: ({ active }) =>
+      `Reordenação cancelada. ${labelOf(String(active.id))} voltou ao lugar.`,
+  },
+})
+
+type LessonDnd = {
+  sensors: ReturnType<typeof useSensors>
+  saving: boolean
+  onDragEnd: (event: DragEndEvent) => void
+  accessibility: DndContextProps['accessibility']
+}
+
 export const CourseCurriculumEditor = ({
   courseId,
   modules,
@@ -48,25 +132,94 @@ export const CourseCurriculumEditor = ({
 }) => {
   const invalidate = useInvalidateAfterAdminWrite()
   const [newModule, setNewModule] = useState('')
+  const [override, setOverride] = useState<Override | null>(null)
+  const [saving, setSaving] = useState(false)
+  // o ref fecha a corrida que o `saving` (estado) deixa: dois soltares no mesmo tick
+  const savingRef = useRef(false)
 
-  const orderedLessons = [...lessons].sort((a, b) => a.order - b.order)
-  const orderedModules = [...modules].sort((a, b) => a.order - b.order)
+  // mouse com distância mínima (um clique na alça não vira arrasto); toque com atraso, para
+  // não brigar com a rolagem; teclado com o sortável. `MouseSensor` e não `PointerSensor`:
+  // o PointerSensor também dispara no toque e anularia o atraso.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  const shownModules = applyOrder(modules, override?.moduleIds)
+  const shownLessons = applyOrder(lessons, override?.lessonIds)
+
+  // o `override` cumpriu o papel quando os dados revalidados trazem a mesma ordem — ou
+  // quando o conjunto mudou (aula criada/apagada, outro admin) e ele deixou de servir
+  useEffect(() => {
+    if (!override) return
+    const settled = (rows: { id: string; order: number }[], ids?: string[]) =>
+      !ids || !fits(rows, ids) || sameIds(sortedIds(rows), ids)
+    if (settled(modules, override.moduleIds) && settled(lessons, override.lessonIds)) {
+      setOverride(null)
+    }
+  }, [override, modules, lessons])
+
+  const orderedLessons = [...shownLessons].sort((a, b) => a.order - b.order)
+  const orderedModules = [...shownModules].sort((a, b) => a.order - b.order)
   const positionOf = (lessonId: string) =>
     orderedLessons.findIndex((item) => item.id === lessonId) + 1
 
-  /** Reordenar é "troque com o vizinho"; quem calcula é uma função pura e testada. */
-  const moveLessonBy = (lessonId: string, direction: Direction) => async () => {
-    const lessonIds = moveLesson(lessons, lessonId, direction)
-    if (!lessonIds) return
-    await adminCourses({ action: 'reorderLessons', courseId, lessonIds })
-    invalidate()
+  /**
+   * Mostra a ordem nova já e grava. Falhou: volta ao que se via antes e avisa.
+   * Uma por vez — um segundo arrasto durante o voo é ignorado (as alças já estão
+   * desligadas; o ref cobre o resto).
+   */
+  const persist = async (next: Override, body: Record<string, unknown>) => {
+    if (savingRef.current) return
+    savingRef.current = true
+    setSaving(true)
+    const before = override
+    setOverride({ ...before, ...next })
+    try {
+      await adminCourses({ ...body, courseId })
+      invalidate()
+    } catch {
+      setOverride(before)
+      showToast('Não foi possível salvar a nova ordem. A ordem anterior foi restaurada.', {
+        type: 'error',
+      })
+      invalidate()
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
   }
 
-  const moveModuleBy = (moduleId: string, direction: Direction) => async () => {
-    const moduleIds = moveModule(modules, moduleId, direction)
+  const onModulesDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || savingRef.current) return
+    const moduleIds = reorderModuleList(shownModules, String(active.id), String(over.id))
     if (!moduleIds) return
-    await adminCourses({ action: 'reorderModules', courseId, moduleIds })
-    invalidate()
+    // o servidor reordena as aulas junto (as de cada módulo seguem o módulo); mostrar o
+    // mesmo aqui, senão "AULA 3 DE 24" só mudaria depois da revalidação
+    const lessonIds = sequenceLessons(
+      moduleIds.map((id, order) => ({ id, order })),
+      shownLessons,
+    )
+    void persist({ moduleIds, lessonIds }, { action: 'reorderModules', moduleIds })
+  }
+
+  const onLessonsDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || savingRef.current) return
+    // `null` quando `over` é de outro módulo — o contexto por módulo já impede, isto é
+    // o cinto além do suspensório
+    const lessonIds = reorderWithinModule(shownLessons, String(active.id), String(over.id))
+    if (!lessonIds) return
+    void persist({ lessonIds }, { action: 'reorderLessons', lessonIds })
+  }
+
+  const lessonDnd: LessonDnd = {
+    sensors,
+    saving,
+    onDragEnd: onLessonsDragEnd,
+    accessibility: accessibilityFor(
+      (id) => lessons.find((item) => item.id === id)?.title ?? 'a aula',
+    ),
   }
 
   const addModule = async () => {
@@ -93,35 +246,59 @@ export const CourseCurriculumEditor = ({
           <AdminEmpty>Comece criando um módulo.</AdminEmpty>
         ) : null}
 
-        {orderedModules.map((courseModule, index) => (
-          <ModuleBlock
-            key={courseModule.id}
-            index={index}
-            last={index === orderedModules.length - 1}
-            courseModule={courseModule}
-            courseId={courseId}
-            lessons={orderedLessons.filter((l) => l.moduleId === courseModule.id)}
-            positionOf={positionOf}
-            onMoveModule={moveModuleBy}
-            onMoveLesson={moveLessonBy}
-          />
-        ))}
+        <DndContext
+          id="curriculum-modules"
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={onModulesDragEnd}
+          accessibility={accessibilityFor(
+            (id) => `o módulo ${modules.find((item) => item.id === id)?.title ?? ''}`.trim(),
+          )}
+        >
+          <SortableContext
+            items={orderedModules.map((item) => item.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            {orderedModules.map((courseModule, index) => (
+              <SortableItem
+                key={courseModule.id}
+                id={courseModule.id}
+                label={`Arrastar para reordenar o módulo ${courseModule.title}`}
+                testID="module-drag-handle"
+                disabled={saving}
+              >
+                {(handle, dragging) => (
+                  <ModuleBlock
+                    index={index}
+                    courseModule={courseModule}
+                    courseId={courseId}
+                    lessons={orderedLessons.filter((l) => l.moduleId === courseModule.id)}
+                    positionOf={positionOf}
+                    handle={handle}
+                    dragging={dragging}
+                    lessonDnd={lessonDnd}
+                  />
+                )}
+              </SortableItem>
+            ))}
+          </SortableContext>
+        </DndContext>
 
         {loose.length > 0 ? (
           <YStack gap="$2">
             <SizableText size="$3" fontWeight="700">
               Aulas fora de módulo
             </SizableText>
-            {loose.map((lesson, index) => (
-              <LessonLine
-                key={lesson.id}
-                lesson={lesson}
-                position={positionOf(lesson.id)}
-                first={index === 0}
-                last={index === loose.length - 1}
-                onMove={(direction) => moveLessonBy(lesson.id, direction)}
-              />
-            ))}
+            <SortableLessons id="curriculum-loose" lessons={loose} dnd={lessonDnd}>
+              {(lesson, handle, dragging) => (
+                <LessonLine
+                  lesson={lesson}
+                  position={positionOf(lesson.id)}
+                  handle={handle}
+                  dragging={dragging}
+                />
+              )}
+            </SortableLessons>
           </YStack>
         ) : null}
 
@@ -150,22 +327,23 @@ export const CourseCurriculumEditor = ({
 
 const ModuleBlock = ({
   index,
-  last,
   courseModule,
   courseId,
   lessons,
   positionOf,
-  onMoveModule,
-  onMoveLesson,
+  handle,
+  dragging,
+  lessonDnd,
 }: {
   index: number
-  last: boolean
   courseModule: ModuleRow
   courseId: string
   lessons: LessonRow[]
   positionOf: (lessonId: string) => number
-  onMoveModule: (moduleId: string, direction: Direction) => () => Promise<void>
-  onMoveLesson: (lessonId: string, direction: Direction) => () => Promise<void>
+  /** a alça `⋮⋮` do módulo */
+  handle: ReactNode
+  dragging: boolean
+  lessonDnd: LessonDnd
 }) => {
   const invalidate = useInvalidateAfterAdminWrite()
   const [newLesson, setNewLesson] = useState('')
@@ -206,8 +384,18 @@ const ModuleBlock = ({
   }
 
   return (
-    <YStack gap="$2" p="$3" rounded="$6" borderWidth={1} borderColor="$borderColor">
+    <YStack
+      gap="$2"
+      p="$3"
+      rounded="$6"
+      borderWidth={1}
+      borderColor={dragging ? '$accent8' : '$borderColor'}
+      bg={dragging ? '$background' : undefined}
+      opacity={dragging ? 0.9 : 1}
+      boxShadow={dragging ? DRAG_SHADOW : undefined}
+    >
       <XStack items="center" justify="space-between" gap="$2" flexWrap="wrap">
+        {handle}
         {renaming !== null ? (
           <XStack gap="$2" items="center" flex={1} minW={220}>
             <Input
@@ -238,12 +426,6 @@ const ModuleBlock = ({
         )}
 
         <XStack gap="$3" items="center">
-          <Arrows
-            first={index === 0}
-            last={last}
-            onMove={(direction) => onMoveModule(courseModule.id, direction)}
-            testID="module"
-          />
           <Pressable
             onPress={() => setRenaming(courseModule.title)}
             role="button"
@@ -261,16 +443,16 @@ const ModuleBlock = ({
         </XStack>
       </XStack>
 
-      {lessons.map((lesson, lessonIndex) => (
-        <LessonLine
-          key={lesson.id}
-          lesson={lesson}
-          position={positionOf(lesson.id)}
-          first={lessonIndex === 0}
-          last={lessonIndex === lessons.length - 1}
-          onMove={(direction) => onMoveLesson(lesson.id, direction)}
-        />
-      ))}
+      <SortableLessons id={`curriculum-lessons-${courseModule.id}`} lessons={lessons} dnd={lessonDnd}>
+        {(lesson, lessonHandle, lessonDragging) => (
+          <LessonLine
+            lesson={lesson}
+            position={positionOf(lesson.id)}
+            handle={lessonHandle}
+            dragging={lessonDragging}
+          />
+        )}
+      </SortableLessons>
 
       <XStack gap="$2" items="center" pt="$1">
         <Input
@@ -297,16 +479,15 @@ const ModuleBlock = ({
 const LessonLine = ({
   lesson,
   position,
-  first,
-  last,
-  onMove,
+  handle,
+  dragging,
 }: {
   lesson: LessonRow
   /** posição na numeração global do curso (1-based) — a mesma do "AULA 3 DE 24" */
   position: number
-  first: boolean
-  last: boolean
-  onMove: (direction: Direction) => () => Promise<void>
+  /** a alça `⋮⋮` da aula */
+  handle: ReactNode
+  dragging: boolean
 }) => {
   const invalidate = useInvalidateAfterAdminWrite()
 
@@ -338,7 +519,12 @@ const LessonLine = ({
       borderTopWidth={1}
       borderColor="$borderColor"
       flexWrap="wrap"
+      bg={dragging ? '$color2' : undefined}
+      opacity={dragging ? 0.9 : 1}
+      boxShadow={dragging ? DRAG_SHADOW : undefined}
     >
+      {handle}
+
       <SizableText size="$1" color="$color9" width={28}>
         #{position}
       </SizableText>
@@ -366,8 +552,6 @@ const LessonLine = ({
         </SizableText>
       ) : null}
 
-      <Arrows first={first} last={last} onMove={onMove} testID="lesson" />
-
       <Toggle on={Boolean(lesson.published)} onPress={toggle('published')}>
         publicada
       </Toggle>
@@ -384,69 +568,149 @@ const LessonLine = ({
   )
 }
 
-/** ↑ ↓ — setas e não arrastar: funcionam no teclado e resolvem o caso real. */
-const Arrows = ({
-  first,
-  last,
-  onMove,
-  testID,
-}: {
-  first: boolean
-  last: boolean
-  onMove: (direction: Direction) => () => Promise<void>
-  testID: string
-}) => (
-  <XStack gap="$1">
-    <Arrow
-      label="↑"
-      aria="Subir"
-      disabled={first}
-      onPress={onMove('up')}
-      testID={`${testID}-up`}
-    />
-    <Arrow
-      label="↓"
-      aria="Descer"
-      disabled={last}
-      onPress={onMove('down')}
-      testID={`${testID}-down`}
-    />
-  </XStack>
-)
+/** a sombra do item no ar — as mesmas variáveis de tema do `Toast` (nada de cor fixa) */
+const DRAG_SHADOW = '0 4px 8px var(--shadow2), 0 16px 40px var(--shadow4)'
 
-const Arrow = ({
+/**
+ * A alça `⋮⋮`. É um `<button>` do DOM de propósito: os `attributes` e `listeners` do
+ * dnd-kit são props de elemento DOM (o admin é web-only), e **só ela** recebe os
+ * listeners — a linha inteira tem link, toggles e botões que não podem iniciar arrasto.
+ * `touch-action: manipulation` é o que o dnd-kit pede para o `TouchSensor` com atraso.
+ */
+const DragHandle = ({
   label,
-  aria,
+  attributes,
+  listeners,
+  activatorRef,
   disabled,
-  onPress,
+  dragging,
   testID,
 }: {
   label: string
-  aria: string
+  attributes: DraggableAttributes
+  listeners: DraggableSyntheticListeners
+  activatorRef: (node: HTMLElement | null) => void
   disabled: boolean
-  onPress: () => void
+  dragging: boolean
   testID: string
 }) => (
-  <Pressable
-    onPress={disabled ? undefined : onPress}
-    role="button"
-    aria-label={aria}
-    aria-disabled={disabled}
+  <button
+    type="button"
+    ref={activatorRef}
+    {...attributes}
+    {...listeners}
+    aria-label={label}
+    aria-disabled={disabled || undefined}
     data-testid={testID}
-    width={28}
-    height={28}
-    items="center"
-    justify="center"
-    rounded="$3"
-    borderWidth={1}
-    borderColor="$borderColor"
-    opacity={disabled ? 0.3 : 1}
-    hoverStyle={disabled ? undefined : { bg: '$color2' }}
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: 24,
+      height: 28,
+      padding: 0,
+      border: 0,
+      background: 'transparent',
+      cursor: disabled ? 'default' : dragging ? 'grabbing' : 'grab',
+      opacity: disabled ? 0.3 : 1,
+      touchAction: 'manipulation',
+      userSelect: 'none',
+    }}
   >
-    <SizableText size="$2" fontWeight="700" color="$color11">
-      {label}
+    <SizableText size="$3" fontWeight="700" color="$color10" select="none">
+      ⋮⋮
     </SizableText>
-  </Pressable>
+  </button>
+)
+
+/**
+ * Um item arrastável da lista. Quem chama recebe a alça pronta e se o item está no ar.
+ * O movimento é só vertical (`x: 0`), então a linha não sai para os lados.
+ */
+const SortableItem = ({
+  id,
+  label,
+  testID,
+  disabled,
+  children,
+}: {
+  id: string
+  label: string
+  testID: string
+  disabled: boolean
+  children: (handle: ReactNode, dragging: boolean) => ReactNode
+}) => {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled })
+
+  const style: CSSProperties = {
+    transform: CSS.Translate.toString(transform ? { ...transform, x: 0 } : null),
+    transition,
+    position: 'relative',
+    zIndex: isDragging ? 2 : undefined,
+  }
+
+  return (
+    <div ref={setNodeRef} style={style}>
+      {children(
+        <DragHandle
+          label={label}
+          attributes={attributes}
+          listeners={listeners}
+          activatorRef={setActivatorNodeRef}
+          disabled={disabled}
+          dragging={isDragging}
+          testID={testID}
+        />,
+        isDragging,
+      )}
+    </div>
+  )
+}
+
+/**
+ * As aulas de **um** grupo (um módulo, ou as "fora de módulo") num `DndContext` só delas:
+ * sem alvo em outro grupo, não há como soltar a aula em outro módulo.
+ */
+const SortableLessons = ({
+  id,
+  lessons,
+  dnd,
+  children,
+}: {
+  id: string
+  lessons: LessonRow[]
+  dnd: LessonDnd
+  children: (lesson: LessonRow, handle: ReactNode, dragging: boolean) => ReactNode
+}) => (
+  <DndContext
+    id={id}
+    sensors={dnd.sensors}
+    collisionDetection={closestCenter}
+    onDragEnd={dnd.onDragEnd}
+    accessibility={dnd.accessibility}
+  >
+    <SortableContext items={lessons.map((item) => item.id)} strategy={verticalListSortingStrategy}>
+      {lessons.map((lesson) => (
+        <SortableItem
+          key={lesson.id}
+          id={lesson.id}
+          label={`Arrastar para reordenar a aula ${lesson.title}`}
+          testID="lesson-drag-handle"
+          disabled={dnd.saving}
+        >
+          {(handle, dragging) => children(lesson, handle, dragging)}
+        </SortableItem>
+      ))}
+    </SortableContext>
+  </DndContext>
 )
 
 const Toggle = ({
