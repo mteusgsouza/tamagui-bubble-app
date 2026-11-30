@@ -59,4 +59,14 @@ dist
 # envs preenchidos do deploy (os *.example continuam versionados)
 deploy/**/app.env
 deploy/**/zero.env
+
+# deploy e operação de produção: só na máquina de quem publica. O repo é público, e
+# estes scripts carregam host, chave SSH e IDs de produção
 scripts/deploy.sh
+scripts/_tmp-*
+scripts/*-prod.sh
+
+# chaves e dumps de banco nunca entram no repo, onde quer que caiam
+*.pem
+*.key
+*.dump
