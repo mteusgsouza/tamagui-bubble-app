@@ -43,6 +43,16 @@ Estado real da Fase 25:
 - ⚠️ não provado: abort do cliente no meio da resposta, stream por navegador/Caddy/`expo/fetch`, map-reduce com PDF longo real (só 12 trechos sintéticos), limiar com material grande; canário é script, não Playwright, e não roda no CI
 - ⚠️ a 26 precisa de duas coisas que a 25 não entregou: o estado do tutor no DTO do curso e uma rota com os materiais resumíveis
 
+Materiais do tutor por aula (29/11/2026, depois da 26):
+
+- ✅ **arquivo do tutor entra pelo editor da aula** ("Materiais para o tutor IA"), não mais pela tela do curso. Sobe para o R2 na hora, mas só vira `tutorDocument` no **Salvar** da aula (`updateLesson` → `syncLessonMaterials`, mesma transação; recusa desfaz tudo). A tela do curso só lista, esconde, reprocessa e apaga
+- ✅ **R2 limpo**: `src/server/media/purge.ts` (R2 primeiro, linha depois; confere todas as FKs para `media`). Apaga ao tirar arquivo não salvo, ao tirar um salvo e salvar, ao apagar o material e ao apagar a aula. Upload abandonado (aba fechada) sai pela varredura de 24 h (`sweepOrphanDocuments`, no cron `tutor-ingest` e a cada salvamento de aula)
+- ✅ o job **só reivindica documento de curso com tutor ligado**: material de curso desligado fica `pending` e entra ao ligar
+- ✅ `scripts/tutor-materials-smoke.ts` 10/10 com Postgres **e R2 reais** (HEAD confere que o objeto sumiu); `tutor-ingest-smoke` 21/21; 358 testes; tsc limpo
+- ⚠️ **não clicado no navegador** (o `bun dev` não estava rodando). ⚠️ Mídia trocada fora do tutor (vídeo da aula, foto de post, capa) continua ficando no R2: a limpeza cobre só `kind = 'document'`
+- 📋 **Fase 27 planejada** ([plano](./plan/27-limpeza-midia-aula.md)): vídeo da aula sai do R2 ao apagar/trocar, prova de chunks = 0 ao apagar aula, e data e hora em toda pergunta/resposta do tutor. Conversas antigas mantêm o histórico (decisão do usuário). Revista em 30/11: 🔴 `listMaterials` mostra título de material de aula em **rascunho** ao aluno (introduzido pela mudança acima), corrida sair×salvar no editor, upload `pending` abandonado de qualquer tipo, e provar que a chave do R2 de produção pode apagar
+- 📋 **Fases 28–30 planejadas** em 30/11: 3 perguntas grátis no tutor ([28](./plan/28-tutor-perguntas-gratis.md)), questionário ([29](./plan/29-questionario.md)), curso de teste gratuito local + produção ([30](./plan/30-curso-de-teste.md)). Em série 27 → 30
+
 Estado real da Fase 24:
 
 - ✅ **mídia `document`** (PDF/TXT/MD, 30 MB); pipeline `extract` → `chunk` → `embed` → transação, com `unpdf`; job que reivindica um por vez, retoma `processing` velho e reindexa por troca de modelo

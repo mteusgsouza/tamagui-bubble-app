@@ -13,8 +13,15 @@ import { loadCourses } from '~/server/content/courses'
 import { requireContentAdmin } from '~/server/access/viewer'
 import { isUniqueViolation } from '~/server/api/pgError'
 import { nowIso } from '~/server/api/serialize'
+import { purgeUnusedMedia, triggerOrphanSweep } from '~/server/media/purge'
 import { triggerTutorIngest } from '~/server/tutor/ingest/job'
-import { syncLessonTutorDocument } from '~/server/tutor/documents'
+import {
+  lessonMaterialMediaIds,
+  syncLessonMaterials,
+  syncLessonTutorDocument,
+} from '~/server/tutor/documents'
+
+import type { LessonMaterialInput } from '~/server/tutor/documents'
 
 import type { CourseDTO } from './dto'
 import type { SubscriberAccess } from '~/server/access/contentAccess'
@@ -400,6 +407,11 @@ export type UpdateLessonArgs = {
   moduleId?: string | null
   published?: boolean
   freePreview?: boolean
+  /**
+   * A lista **final** de materiais do tutor (PDF/TXT/MD) da aula. Ausente = não mexe.
+   * Ver `syncLessonMaterials`: só aqui, no salvar, é que um arquivo vira material indexado.
+   */
+  materials?: LessonMaterialInput[]
 }
 
 export async function updateLesson(
@@ -419,12 +431,16 @@ export async function updateLesson(
   if (args.published !== undefined) patch.published = args.published
   if (args.freePreview !== undefined) patch.freePreview = args.freePreview
 
-  if (!Object.keys(patch).length) {
+  if (!Object.keys(patch).length && args.materials === undefined) {
     return { ok: false, status: 400, code: 'nothing-to-update', message: 'Nada para salvar.' }
   }
 
+  // arquivos tirados da aula: saem do R2 só depois do commit (rollback não pode apagá-los)
+  let removedMediaIds: string[] = []
+  let materialsAdded = 0
+
   const db = getDb()
-  const result = await db.transaction(async (tx) => {
+  const write = db.transaction(async (tx) => {
     // 🔴 documento (PDF/TXT/MD) é material do tutor; a aula toca vídeo, áudio ou foto
     if (args.mediaId) {
       const [attached] = await tx
@@ -475,8 +491,22 @@ export async function updateLesson(
       patch.order = sql`(select coalesce(max("order"), -1) + 1 from "lesson" where "courseId" = ${current.courseId})`
     }
 
-    await tx.update(lesson).set(patch).where(eq(lesson.id, args.lessonId))
+    if (Object.keys(patch).length) {
+      await tx.update(lesson).set(patch).where(eq(lesson.id, args.lessonId))
+    }
     if (moving) await resequenceLessons(tx, current.courseId)
+
+    if (args.materials !== undefined) {
+      const synced = await syncLessonMaterials(tx, viewer, {
+        lessonId: args.lessonId,
+        courseId: current.courseId,
+        materials: args.materials,
+      })
+      // recusar desfaz a transação inteira: a aula não salva pela metade
+      if (!synced.ok) throw new LessonWriteRefused(synced)
+      removedMediaIds = synced.removedMediaIds
+      materialsAdded = synced.added
+    }
 
     // tutor IA (Fase 24): título ou texto mudou → o documento da aula acompanha. O hash
     // decide se reindexa: salvar sem mudar o texto não gasta embedding
@@ -498,8 +528,31 @@ export async function updateLesson(
 
     return { ok: true as const, lessonId: args.lessonId }
   })
-  if (result.ok && (args.title !== undefined || args.body !== undefined)) triggerTutorIngest()
+
+  let result: Awaited<typeof write> | LessonWriteRefused['result']
+  try {
+    result = await write
+  } catch (error) {
+    if (error instanceof LessonWriteRefused) return error.result
+    throw error
+  }
+  if (!result.ok) return result
+
+  if (args.title !== undefined || args.body !== undefined || materialsAdded > 0) {
+    triggerTutorIngest()
+  }
+  if (removedMediaIds.length) await purgeUnusedMedia(removedMediaIds)
+  // aproveita a ida ao servidor para levar embora upload de tela abandonada (não há cron
+  // agendado em produção; ver `sweepOrphanDocuments`)
+  if (args.materials !== undefined) triggerOrphanSweep()
   return result
+}
+
+/** Recusa no meio da transação da aula: lançar é o que faz o drizzle desfazer tudo. */
+class LessonWriteRefused extends Error {
+  constructor(readonly result: { ok: false; status: number; code: string; message: string }) {
+    super(result.message)
+  }
 }
 
 export async function removeLesson(
@@ -509,7 +562,10 @@ export async function removeLesson(
   if (!requireContentAdmin(viewer)) return forbidden()
 
   const db = getDb()
+  // os documentos da aula vão por cascade; os arquivos deles, só apagando do R2 à mão
+  const materialMedia = await lessonMaterialMediaIds(db, args.lessonId)
   await db.delete(lesson).where(eq(lesson.id, args.lessonId))
+  await purgeUnusedMedia(materialMedia)
   return { ok: true, lessonId: args.lessonId }
 }
 

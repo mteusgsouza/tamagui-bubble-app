@@ -1,5 +1,8 @@
 // GET  /api/admin/tutor/<courseId> — config do tutor e lista de materiais
-// POST /api/admin/tutor/<courseId> — ligar/desligar, subir material, esconder, reprocessar, apagar
+// POST /api/admin/tutor/<courseId> — ligar/desligar, esconder, reprocessar, apagar, descartar
+//
+// Material novo **não** entra por aqui: nasce no editor da aula e só vira documento no salvar
+// dela (`updateLesson` → `syncLessonMaterials`).
 //
 // `requireContentAdmin` (admin ou dono) é conferido em cada função de `documents.ts`, com a
 // role relida do Postgres por `loadViewer` — nunca da claim do JWT.
@@ -11,8 +14,8 @@ import { loadViewer } from '~/server/access/viewer'
 import { fail, FAIL, pathParam, readJson } from '~/server/api/respond'
 import { triggerTutorIngest } from '~/server/tutor/ingest/job'
 import {
-  addUploadDocument,
   deleteDocument,
+  discardUnsavedUpload,
   loadTutorAdmin,
   reprocessDocument,
   setDocumentPublished,
@@ -72,15 +75,12 @@ export const POST: Endpoint = async (request) => {
         return Response.json({ ok: true })
       }
 
-      case 'addDocument': {
-        const result = await addUploadDocument(viewer, {
-          courseId,
-          mediaId: str(p.mediaId),
-          title: str(p.title),
-        })
-        if (!result.ok) return fail(result.status, result.code, result.message)
-        triggerTutorIngest()
-        return Response.json({ ok: true, documentId: result.documentId })
+      // arquivo enviado no editor da aula e tirado antes de salvar: sai do R2 na hora
+      case 'discardUpload': {
+        const result = await discardUnsavedUpload(viewer, { mediaId: str(p.mediaId) })
+        return result.ok
+          ? Response.json({ ok: true })
+          : fail(result.status, result.code, result.message)
       }
 
       case 'setPublished': {

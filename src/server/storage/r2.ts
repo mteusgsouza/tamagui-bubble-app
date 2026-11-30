@@ -74,7 +74,7 @@ const getSigningKey = (dateStamp: string) => {
 }
 
 type PresignArgs = {
-  method: 'GET' | 'PUT' | 'HEAD'
+  method: 'GET' | 'PUT' | 'HEAD' | 'DELETE'
   key: string
   expiresIn: number
   /** cabeçalhos assinados além de `host`. Quem chamar a URL tem que mandá-los iguais. */
@@ -236,5 +236,21 @@ export async function headObject(key: string): Promise<ObjectHead | null> {
   } catch (err) {
     console.error(`[r2] HEAD falhou para ${key}`, err)
     return null
+  }
+}
+
+/**
+ * Apaga o objeto. Objeto que já não existe conta como apagado (o S3 devolve 204 do mesmo
+ * jeito, e 404 aqui só quer dizer que alguém chegou antes). `false` = não deu, e quem chamou
+ * deve manter a linha de `media` para tentar de novo — é ela que a varredura enxerga.
+ */
+export async function deleteObject(key: string): Promise<boolean> {
+  const { url } = presign({ method: 'DELETE', key, expiresIn: 60 })
+  try {
+    const res = await fetch(url, { method: 'DELETE' })
+    return res.ok || res.status === 404
+  } catch (err) {
+    console.error(`[r2] DELETE falhou para ${key}`, err)
+    return false
   }
 }

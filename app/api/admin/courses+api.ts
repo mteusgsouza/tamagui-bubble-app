@@ -52,6 +52,14 @@ const orNull = (value: unknown) => (typeof value === 'string' && value ? value :
 const strList = (value: unknown) =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 const bool = (value: unknown) => (typeof value === 'boolean' ? value : undefined)
+/** ausente = não mexe nos materiais; lista (mesmo vazia) = a lista final da aula */
+const materialList = (value: unknown) =>
+  Array.isArray(value)
+    ? value
+        .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+        .map((item) => ({ mediaId: str(item.mediaId), title: str(item.title) }))
+        .filter((item) => item.mediaId)
+    : undefined
 
 export const POST: Endpoint = async (request) => {
   const auth = await getAuthDataFromRequest(authServer, request)
@@ -192,6 +200,7 @@ export const POST: Endpoint = async (request) => {
           moduleId: p.moduleId === undefined ? undefined : orNull(p.moduleId),
           published: bool(p.published),
           freePreview: bool(p.freePreview),
+          materials: materialList(p.materials),
         })
         return result.ok
           ? Response.json({ ok: true, lessonId: result.lessonId })

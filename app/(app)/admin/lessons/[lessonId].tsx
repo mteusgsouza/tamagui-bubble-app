@@ -1,13 +1,18 @@
 import { createRoute, useParams, useRouter } from 'one'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { SizableText, Spinner, useMedia, XStack, YStack } from 'tamagui'
 
 import { adminCourses } from '~/data/client/api'
-import { useAdminCourses } from '~/data/client/hooks'
+import { useAdminCourses, useAdminTutor } from '~/data/client/hooks'
 import { ADMIN_MESSAGES } from '~/data/client/messages'
 import { useInvalidateAfterAdminWrite } from '~/data/client/mutations'
 import { AdminActionBar, AdminSection } from '~/features/admin/AdminShell'
 import { OptionRow, TextField } from '~/features/admin/fields'
+import {
+  discardUnsavedMaterial,
+  LessonMaterialsField,
+  type LessonMaterialDraft,
+} from '~/features/admin/LessonMaterialsField'
 import { LessonMediaField } from '~/features/admin/LessonMediaField'
 import { apiMessage } from '~/helpers/apiMessage'
 import { Button } from '~/interface/buttons/Button'
@@ -26,7 +31,8 @@ const NO_MODULE = ''
  * própria aula (`courseId`).
  *
  * A mídia grava na hora em que o upload termina — como no composer de post. O resto
- * (título, texto, módulo, publicada, grátis) é rascunho local até o "Salvar".
+ * (título, texto, módulo, publicada, grátis **e os materiais do tutor**) é rascunho local
+ * até o "Salvar". Material enviado e não salvo é descartado do R2 ao sair da tela.
  */
 export const AdminLessonEditPage = memo(() => {
   const router = useRouter()
@@ -48,6 +54,40 @@ export const AdminLessonEditPage = memo(() => {
   })
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
+
+  // materiais do tutor: o rascunho parte do que o servidor tem gravado para esta aula
+  const tutorQuery = useAdminTutor(course?.id ?? '')
+  const lessonDocs = (tutorQuery.data?.tutor.documents ?? []).filter(
+    (d) => d.lessonId === lessonId && d.sourceType === 'upload',
+  )
+  const [materials, setMaterials] = useState<LessonMaterialDraft[] | null>(null)
+
+  useEffect(() => {
+    if (materials || !tutorQuery.data) return
+    setMaterials(
+      lessonDocs
+        .filter((d) => d.mediaId)
+        .map((d) => ({ mediaId: d.mediaId!, title: d.title, saved: true })),
+    )
+  }, [tutorQuery.data, materials])
+
+  // sair da tela sem salvar: o que subiu e não foi salvo sai do R2 (a varredura de 24 h é a
+  // rede de segurança para aba fechada, onde nada roda)
+  const pendingDiscard = useRef<{ courseId: string; mediaIds: string[] }>({
+    courseId: '',
+    mediaIds: [],
+  })
+  pendingDiscard.current = {
+    courseId: course?.id ?? '',
+    mediaIds: (materials ?? []).filter((m) => !m.saved).map((m) => m.mediaId),
+  }
+  useEffect(
+    () => () => {
+      const { courseId, mediaIds } = pendingDiscard.current
+      if (courseId) for (const id of mediaIds) void discardUnsavedMaterial(courseId, id)
+    },
+    [],
+  )
 
   useEffect(() => {
     if (loaded || !lesson) return
@@ -98,7 +138,12 @@ export const AdminLessonEditPage = memo(() => {
         moduleId: draft.moduleId || null,
         published: draft.published,
         freePreview: draft.freePreview,
+        // a lista final; só vai quando já carregou, senão salvar apagaria os materiais
+        ...(materials
+          ? { materials: materials.map((m) => ({ mediaId: m.mediaId, title: m.title })) }
+          : {}),
       })
+      if (materials) setMaterials(materials.map((m) => ({ ...m, saved: true })))
       invalidate()
       showToast('Aula salva', { type: 'success' })
     } catch (error) {
@@ -164,6 +209,20 @@ export const AdminLessonEditPage = memo(() => {
             multiline
             testID="lesson-body"
           />
+
+          {materials && tutorQuery.data ? (
+            <LessonMaterialsField
+              courseId={course.id}
+              items={materials}
+              onChange={setMaterials}
+              documents={lessonDocs}
+              tutorEnabled={tutorQuery.data.tutor.enabled}
+              disabled={saving}
+              removedSavedCount={
+                lessonDocs.filter((d) => !materials.some((m) => m.mediaId === d.mediaId)).length
+              }
+            />
+          ) : null}
 
           <YStack
             gap="$4"

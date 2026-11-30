@@ -76,20 +76,28 @@ type Claimed = {
   contentHash: string | null
 }
 
-/** Reivindica **um** documento. `null` = nada para fazer. */
+/**
+ * Reivindica **um** documento. `null` = nada para fazer.
+ *
+ * Só de curso com o tutor **ligado**: material anexado numa aula de curso sem tutor fica
+ * `pending`, guardado, e entra quando o tutor for ligado (`setConfig` dispara o job). Indexar
+ * antes gastaria embedding num tutor que ninguém usa.
+ */
 async function claimNext(): Promise<Claimed | null> {
   const db = getDb()
   const res = await db.execute(sql`
     UPDATE "tutorDocument"
     SET "status" = 'processing', "claimedAt" = now(), "error" = NULL
     WHERE "id" = (
-      SELECT "id" FROM "tutorDocument"
-      WHERE "status" = 'pending'
-         OR ("status" = 'processing'
-             AND "claimedAt" < now() - make_interval(mins => ${STALE_PROCESSING_MINUTES}))
-      ORDER BY "createdAt"
+      SELECT d."id" FROM "tutorDocument" d
+      JOIN "course" c ON c."id" = d."courseId" AND c."tutorEnabled"
+      WHERE d."status" = 'pending'
+         OR (d."status" = 'processing'
+             AND d."claimedAt" < now() - make_interval(mins => ${STALE_PROCESSING_MINUTES}))
+      ORDER BY d."createdAt"
       LIMIT 1
-      FOR UPDATE SKIP LOCKED
+      -- OF d: trava só o documento; travar o curso faria o outro job pular o curso inteiro
+      FOR UPDATE OF d SKIP LOCKED
     )
     RETURNING "id", "courseId", "lessonId", "sourceType", "mediaId", "contentHash"
   `)

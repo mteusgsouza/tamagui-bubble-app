@@ -11,6 +11,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { getDb } from '~/database'
 import { course, lesson, media, plan, tutorDocument } from '~/database/schema-public'
 import { requireContentAdmin } from '~/server/access/viewer'
+import { purgeUnusedMedia } from '~/server/media/purge'
 import { toEpoch } from '~/server/api/serialize'
 
 import { lessonContentHash, lessonSyncAction } from './lessonDocumentRules'
@@ -166,6 +167,10 @@ export type TutorDocumentDTO = {
   title: string
   sourceType: 'upload' | 'lesson-body'
   lessonId: string | null
+  /** a aula a que o material pertence (o texto dela, ou um arquivo anexado nela) */
+  lessonTitle: string | null
+  /** o arquivo, quando `upload` — é por ele que o editor da aula casa a lista com o estado */
+  mediaId: string | null
   published: boolean
   status: 'pending' | 'processing' | 'ready' | 'failed'
   error: string | null
@@ -197,8 +202,9 @@ export async function loadTutorAdmin(
       .where(eq(course.id, courseId))
       .limit(1),
     db
-      .select()
+      .select({ doc: tutorDocument, lessonTitle: lesson.title })
       .from(tutorDocument)
+      .leftJoin(lesson, eq(lesson.id, tutorDocument.lessonId))
       .where(eq(tutorDocument.courseId, courseId))
       .orderBy(tutorDocument.createdAt),
     db
@@ -214,11 +220,13 @@ export async function loadTutorAdmin(
     enabled: row.tutorEnabled,
     planId: row.tutorPlanId,
     plans,
-    documents: docs.map((d) => ({
+    documents: docs.map(({ doc: d, lessonTitle }) => ({
       id: d.id,
       title: d.title,
       sourceType: d.sourceType,
       lessonId: d.lessonId,
+      lessonTitle,
+      mediaId: d.mediaId,
       published: d.published,
       status: d.status,
       error: d.error,
@@ -277,50 +285,147 @@ export async function setTutorConfig(
   })
 }
 
+export type LessonMaterialInput = { mediaId: string; title: string }
+
+export type LessonMaterialsResult =
+  | { ok: true; added: number; removedMediaIds: string[] }
+  | { ok: false; status: number; code: string; message: string }
+
+/** Teto de materiais por aula: cada um é um arquivo para baixar e indexar. */
+export const MAX_LESSON_MATERIALS = 20
+
 /**
- * Registra um material enviado. O arquivo já está no R2 (`useMediaUpload`); aqui só nasce o
- * documento `pending`, que o job indexa.
+ * Deixa os materiais (arquivos enviados) da aula **iguais à lista** que o editor mandou ao
+ * salvar. Chamada dentro da transação do `updateLesson`: a aula e os materiais dela gravam
+ * juntos ou não gravam.
+ *
+ * - mídia nova na lista → nasce o documento `pending` (o job indexa depois do commit)
+ * - mídia que estava gravada e saiu da lista → o documento é apagado (chunks por cascade),
+ *   e o id volta em `removedMediaIds` para quem chamou apagar o arquivo do R2 **depois** do
+ *   commit (`purgeUnusedMedia`)
+ * - o que já estava e continua → intocado (não reindexa)
+ *
+ * Por que só no salvar, e não a cada upload: o criador pode subir o arquivo errado e tirar.
+ * Indexar na hora gastava embedding com lixo e deixava o tutor respondendo com ele até
+ * alguém notar. **Até quatro queries**, qualquer que seja o tamanho da lista.
  */
-export async function addUploadDocument(
+export async function syncLessonMaterials(
+  tx: Tx,
   viewer: Viewer,
-  args: { courseId: string; mediaId: string; title: string },
-): Promise<WriteResult<{ documentId: string }>> {
+  args: { lessonId: string; courseId: string; materials: LessonMaterialInput[] },
+): Promise<LessonMaterialsResult> {
+  const wanted = new Map<string, string>()
+  for (const item of args.materials) {
+    if (!item.mediaId) continue
+    wanted.set(item.mediaId, item.title.trim() || 'Material')
+  }
+  if (wanted.size > MAX_LESSON_MATERIALS) {
+    return invalid('too-many-materials', `Até ${MAX_LESSON_MATERIALS} materiais por aula.`)
+  }
+
+  const current = await tx
+    .select({ id: tutorDocument.id, mediaId: tutorDocument.mediaId })
+    .from(tutorDocument)
+    .where(and(eq(tutorDocument.lessonId, args.lessonId), eq(tutorDocument.sourceType, 'upload')))
+
+  const currentMedia = new Set(current.map((d) => d.mediaId).filter(Boolean) as string[])
+  const toAdd = [...wanted.keys()].filter((id) => !currentMedia.has(id))
+  const toRemove = current.filter((d) => !d.mediaId || !wanted.has(d.mediaId))
+
+  if (toAdd.length) {
+    const [files, usedElsewhere] = await Promise.all([
+      tx
+        .select({ id: media.id, ownerId: media.ownerId, kind: media.kind, status: media.status })
+        .from(media)
+        .where(inArray(media.id, toAdd)),
+      tx
+        .select({ mediaId: tutorDocument.mediaId })
+        .from(tutorDocument)
+        .where(inArray(tutorDocument.mediaId, toAdd)),
+    ])
+    if (usedElsewhere.length) {
+      return invalid('material-in-use', 'Um desses arquivos já é material de outra aula.')
+    }
+    const byId = new Map(files.map((f) => [f.id, f]))
+    for (const id of toAdd) {
+      const file = byId.get(id)
+      if (!file) return notFound('Um dos arquivos não existe mais: envie de novo.')
+      if (file.ownerId !== viewer.id && !viewer.isAdmin) {
+        return { ok: false, status: 403, code: 'forbidden', message: 'Esse arquivo não é seu.' }
+      }
+      if (file.kind !== 'document') {
+        return invalid('not-a-document', 'Só PDF, TXT ou MD servem de material do tutor.')
+      }
+      if (file.status !== 'ready') {
+        return invalid('not-ready', 'O envio de um dos arquivos não terminou.')
+      }
+    }
+
+    await tx.insert(tutorDocument).values(
+      toAdd.map((mediaId) => ({
+        id: newDocumentId(),
+        courseId: args.courseId,
+        lessonId: args.lessonId,
+        sourceType: 'upload' as const,
+        mediaId,
+        title: wanted.get(mediaId)!,
+        status: 'pending' as const,
+      })),
+    )
+  }
+
+  if (toRemove.length) {
+    await tx.delete(tutorDocument).where(
+      inArray(
+        tutorDocument.id,
+        toRemove.map((d) => d.id),
+      ),
+    )
+  }
+
+  return {
+    ok: true,
+    added: toAdd.length,
+    removedMediaIds: toRemove.map((d) => d.mediaId).filter(Boolean) as string[],
+  }
+}
+
+/** Os arquivos de material de uma aula — para apagar do R2 junto com ela. */
+export async function lessonMaterialMediaIds(tx: Tx | Db, lessonId: string) {
+  const rows = await tx
+    .select({ mediaId: tutorDocument.mediaId })
+    .from(tutorDocument)
+    .where(and(eq(tutorDocument.lessonId, lessonId), eq(tutorDocument.sourceType, 'upload')))
+  return rows.map((r) => r.mediaId).filter(Boolean) as string[]
+}
+
+/**
+ * O criador enviou um arquivo para a aula e tirou **antes de salvar** (ou saiu da tela sem
+ * salvar). Ele nunca virou documento, então apagar é só o arquivo: R2 e linha de `media`.
+ *
+ * Só documento, só do próprio dono, e `purgeUnusedMedia` ainda recusa o que alguma tabela
+ * usa — esta rota não apaga o vídeo de uma aula nem um material já salvo.
+ */
+export async function discardUnsavedUpload(
+  viewer: Viewer,
+  args: { mediaId: string },
+): Promise<WriteResult<{ mediaId: string }>> {
   if (!requireContentAdmin(viewer)) return forbidden()
-
-  const title = args.title.trim()
-  if (!title) return invalid('missing-title', 'Dê um título ao material.')
-
-  const db = getDb()
-  const [[owner], [file]] = await Promise.all([
-    db.select({ id: course.id }).from(course).where(eq(course.id, args.courseId)).limit(1),
-    db
-      .select({ ownerId: media.ownerId, kind: media.kind, status: media.status })
-      .from(media)
-      .where(eq(media.id, args.mediaId))
-      .limit(1),
-  ])
-  if (!owner) return notFound('Curso não encontrado.')
-  if (!file) return notFound('Arquivo não encontrado.')
+  const [file] = await getDb()
+    .select({ ownerId: media.ownerId, kind: media.kind })
+    .from(media)
+    .where(eq(media.id, args.mediaId))
+    .limit(1)
+  // já não existe: o objetivo (não ter o arquivo) está cumprido
+  if (!file) return { ok: true, mediaId: args.mediaId }
   if (file.ownerId !== viewer.id && !viewer.isAdmin) {
     return { ok: false, status: 403, code: 'forbidden', message: 'Esse arquivo não é seu.' }
   }
   if (file.kind !== 'document') {
-    return invalid('not-a-document', 'Só PDF, TXT ou MD servem de material do tutor.')
+    return invalid('not-a-document', 'Só material do tutor se descarta por aqui.')
   }
-  if (file.status !== 'ready') {
-    return invalid('not-ready', 'O envio desse arquivo não terminou.')
-  }
-
-  const id = newDocumentId()
-  await db.insert(tutorDocument).values({
-    id,
-    courseId: args.courseId,
-    sourceType: 'upload',
-    mediaId: args.mediaId,
-    title,
-    status: 'pending',
-  })
-  return { ok: true, documentId: id }
+  await purgeUnusedMedia([args.mediaId])
+  return { ok: true, mediaId: args.mediaId }
 }
 
 /** Confere que o documento é do curso e devolve a linha — o escopo de toda ação abaixo. */
@@ -361,7 +466,7 @@ export async function reprocessDocument(
 }
 
 /**
- * Apaga o material (os chunks vão por cascade). Só de upload: o documento de uma aula nasce
+ * Apaga o material (os chunks vão por cascade) e o arquivo dele no R2. Só de upload: o documento de uma aula nasce
  * e morre com a aula — apagar à mão faria o próximo salvamento recriá-lo. Para tirar o texto
  * de uma aula do bot, esconder (`published = false`).
  */
@@ -372,7 +477,7 @@ export async function deleteDocument(
   if (!requireContentAdmin(viewer)) return forbidden()
   const db = getDb()
   const [row] = await db
-    .select({ sourceType: tutorDocument.sourceType })
+    .select({ sourceType: tutorDocument.sourceType, mediaId: tutorDocument.mediaId })
     .from(tutorDocument)
     .where(and(eq(tutorDocument.id, args.documentId), eq(tutorDocument.courseId, args.courseId)))
     .limit(1)
@@ -384,6 +489,8 @@ export async function deleteDocument(
     )
   }
   await db.delete(tutorDocument).where(eq(tutorDocument.id, args.documentId))
+  // o arquivo sai do bucket junto: material apagado não fica ocupando o R2
+  if (row.mediaId) await purgeUnusedMedia([row.mediaId])
   return { ok: true, documentId: args.documentId }
 }
 

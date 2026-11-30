@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
 import { SizableText, Spinner, XStack, YStack } from 'tamagui'
 
-import { formatBytes, MAX_UPLOAD_BYTES } from '~/constants/media'
 import { adminTutor } from '~/data/client/api'
 import { useAdminTutor } from '~/data/client/hooks'
 import { useInvalidateAfterAdminWrite } from '~/data/client/mutations'
 import { ApiError } from '~/helpers/apiFetch'
-import { useMediaUpload } from '~/features/media/useMediaUpload'
 import { Button } from '~/interface/buttons/Button'
 
 import { AdminEmpty, AdminSection } from './AdminShell'
 import { OptionRow } from './fields'
-import { pickFile } from './pickFile'
 
 import type { TutorDocumentDTO } from '~/server/tutor/documents'
 
@@ -29,20 +26,17 @@ const STATUS_COLOR = {
   failed: '$red10',
 } as const satisfies Record<TutorDocumentDTO['status'], string>
 
-/** "Apostila final.pdf" → "Apostila final": o título que o criador pode trocar depois. */
-const titleFromName = (name?: string) => (name ? name.replace(/\.[^.]+$/, '') : 'Material')
-
 /**
  * O tutor IA de um curso: liga/desliga, escolhe o plano que o abre e gerencia o material.
  *
  * O texto das aulas entra sozinho (o servidor cria um documento por aula quando o tutor é
- * ligado); aqui o criador sobe PDF, TXT ou MD, esconde o que o bot não deve usar e manda
+ * ligado); os arquivos entram pelo editor de cada aula (`LessonMaterialsField`);
+ * aqui o criador vê o estado de tudo, esconde o que o bot não deve usar e manda
  * reindexar. 🔴 **Ligar sem plano é recusado pelo servidor** — a mensagem dele é mostrada.
  */
 export const CourseTutor = ({ courseId }: { courseId: string }) => {
   const { data, isPending } = useAdminTutor(courseId)
   const invalidate = useInvalidateAfterAdminWrite()
-  const { upload, isUploading, progress, phase, error: uploadError, reset } = useMediaUpload()
 
   const tutor = data?.tutor
   const [enabled, setEnabled] = useState(false)
@@ -72,15 +66,6 @@ export const CourseTutor = ({ courseId }: { courseId: string }) => {
     }
   }
 
-  const onUpload = async () => {
-    setError(null)
-    reset()
-    const file = await pickFile('document')
-    if (!file) return
-    const mediaId = await upload({ blob: file.blob, mime: file.mime })
-    if (mediaId) await run({ action: 'addDocument', mediaId, title: titleFromName(file.name) })
-  }
-
   if (isPending) {
     return (
       <AdminSection title="Tutor IA">
@@ -92,15 +77,7 @@ export const CourseTutor = ({ courseId }: { courseId: string }) => {
 
   const dirty = enabled !== tutor.enabled || planId !== tutor.planId
   const missingPlan = enabled && !planId
-  const working = busy || isUploading
-  const uploadStatus =
-    phase === 'signing'
-      ? 'Preparando…'
-      : phase === 'finishing'
-        ? 'Confirmando…'
-        : isUploading
-          ? `Enviando ${Math.round(progress * 100)}%`
-          : null
+  const working = busy
 
   return (
     <AdminSection title="Tutor IA" detail={tutor.enabled ? 'Ligado' : 'Desligado'}>
@@ -148,29 +125,14 @@ export const CourseTutor = ({ courseId }: { courseId: string }) => {
           </XStack>
         ) : null}
 
-        <YStack gap="$2">
-          <XStack gap="$3" items="center">
-            <Button
-              size="$3"
-              variant="outlined"
-              disabled={working}
-              onPress={onUpload}
-              data-testid="tutor-upload"
-            >
-              Enviar PDF, TXT ou MD
-            </Button>
-            <SizableText size="$2" color="$color10">
-              {uploadStatus ?? `até ${formatBytes(MAX_UPLOAD_BYTES.document)}`}
-            </SizableText>
-          </XStack>
-          <SizableText size="$1" color="$color10">
-            PDF escaneado (só imagem) não funciona: o tutor precisa do texto.
-          </SizableText>
-        </YStack>
+        <SizableText size="$2" color="$color10">
+          Arquivos (PDF, TXT, MD) entram pelo editor de cada aula, em "Materiais para o tutor IA", e
+          só são indexados quando a aula é salva.
+        </SizableText>
 
-        {error || uploadError ? (
+        {error ? (
           <SizableText size="$2" color="$red10" data-testid="tutor-error">
-            {error ?? uploadError?.message}
+            {error}
           </SizableText>
         ) : null}
 
@@ -178,7 +140,7 @@ export const CourseTutor = ({ courseId }: { courseId: string }) => {
           <AdminEmpty>
             {tutor.enabled
               ? 'Nenhum material ainda.'
-              : 'Ligue o tutor para indexar o texto das aulas, ou envie um material.'}
+              : 'Ligue o tutor para indexar o texto e os materiais das aulas.'}
           </AdminEmpty>
         ) : (
           <YStack gap="$3">
@@ -196,6 +158,7 @@ export const CourseTutor = ({ courseId }: { courseId: string }) => {
                     </SizableText>
                     <SizableText size="$1" color="$color10">
                       {doc.sourceType === 'upload' ? 'Arquivo' : 'Texto da aula'}
+                      {doc.lessonTitle ? ` · ${doc.lessonTitle}` : ''}
                       {doc.status === 'ready' ? ` · ${doc.chunkCount} trecho(s)` : ''}
                       {doc.published ? '' : ' · escondido do tutor'}
                     </SizableText>
