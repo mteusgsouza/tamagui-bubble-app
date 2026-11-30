@@ -5,6 +5,10 @@ type DialogState = {
   type: 'error' | 'confirm' | null
   title: string
   description: string
+  /** texto do botão que confirma ("Apagar aula"); o padrão é "Confirmar" */
+  confirmLabel?: string
+  /** ação sem volta: o botão de confirmar fica vermelho */
+  destructive?: boolean
   resolve?: (value: boolean) => void
 }
 
@@ -83,9 +87,15 @@ export function DialogProvider({ children }: { children: ReactNode }) {
               <XStack gap="$3" justify="flex-end">
                 {state.type === 'confirm' ? (
                   <>
-                    <Button onPress={() => handleClose(false)}>Cancel</Button>
-                    <Button theme="blue" onPress={() => handleClose(true)}>
-                      Confirm
+                    <Button onPress={() => handleClose(false)} data-testid="dialog-cancel">
+                      Cancelar
+                    </Button>
+                    <Button
+                      theme={state.destructive ? 'red' : 'blue'}
+                      onPress={() => handleClose(true)}
+                      data-testid="dialog-confirm"
+                    >
+                      {state.confirmLabel ?? 'Confirmar'}
                     </Button>
                   </>
                 ) : (
@@ -102,8 +112,8 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export const showError = (error: unknown, title = 'Error') => {
-  let description = 'An unexpected error occurred'
+export const showError = (error: unknown, title = 'Erro') => {
+  let description = 'Aconteceu um erro inesperado.'
 
   if (error instanceof Error) {
     description = error.message
@@ -123,11 +133,14 @@ export const showError = (error: unknown, title = 'Error') => {
 export const dialogConfirm = async (props: {
   title?: string
   description?: string
+  confirmLabel?: string
+  destructive?: boolean
 }): Promise<boolean> => {
-  const { title = 'Confirm', description = 'Are you sure?' } = props
+  const { title = 'Confirmar', description = 'Tem certeza?', confirmLabel, destructive } = props
 
+  // sem o provider, recusar é o lado seguro: nada destrutivo roda sem a pessoa ver a pergunta
   if (!globalShowDialog) {
-    console.warn('DialogProvider not mounted, returning false')
+    console.warn('DialogProvider não montado: confirmação recusada')
     return false
   }
 
@@ -136,6 +149,8 @@ export const dialogConfirm = async (props: {
       type: 'confirm',
       title,
       description,
+      confirmLabel,
+      destructive,
       resolve,
     })
   })

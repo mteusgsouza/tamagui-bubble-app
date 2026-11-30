@@ -8,6 +8,7 @@ import { AdminEmpty, AdminSection } from '~/features/admin/AdminShell'
 import { formatDuration } from '~/features/media/formatDuration'
 import { Button } from '~/interface/buttons/Button'
 import { Pressable } from '~/interface/buttons/Pressable'
+import { dialogConfirm } from '~/interface/dialogs/actions'
 import { Input } from '~/interface/forms/Input'
 
 import { moveLesson, moveModule } from './lessonOrder'
@@ -192,7 +193,14 @@ const ModuleBlock = ({
 
   const removeModule = async () => {
     // as aulas ficam: `lesson.moduleId` é `set null` no schema, então elas caem em
-    // "fora de módulo" em vez de sumirem junto
+    // "fora de módulo" em vez de sumirem junto — e a pergunta diz isso
+    const confirmed = await dialogConfirm({
+      title: `Remover o módulo "${courseModule.title}"?`,
+      description:
+        'As aulas dele não são apagadas: passam para "fora de módulo" e você pode movê-las depois.',
+      confirmLabel: 'Remover módulo',
+    })
+    if (!confirmed) return
     await adminCourses({ action: 'removeModule', moduleId: courseModule.id })
     invalidate()
   }
@@ -307,7 +315,17 @@ const LessonLine = ({
     invalidate()
   }
 
+  // 🔴 sem volta: apagar a aula leva o vídeo e os materiais do R2 e tira tudo do tutor
+  // (Fase 27). Nunca apagar no primeiro toque.
   const remove = async () => {
+    const confirmed = await dialogConfirm({
+      title: `Apagar a aula "${lesson.title}"?`,
+      description:
+        'O vídeo (ou áudio, ou foto), os materiais do tutor e o progresso dos alunos nesta aula são apagados para sempre. Não dá para desfazer.',
+      confirmLabel: 'Apagar aula',
+      destructive: true,
+    })
+    if (!confirmed) return
     await adminCourses({ action: 'removeLesson', lessonId: lesson.id })
     invalidate()
   }
