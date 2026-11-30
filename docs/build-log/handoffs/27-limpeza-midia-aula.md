@@ -66,7 +66,10 @@ revisão de 30/11/2026 (itens 5 a 9 do plano).
   ao **desmontar** a tela com salvamento em voo (difícil de forçar à mão; a ordem foi conferida na leitura do
   código), o diálogo de arquivo do SO, e o app nativo.
 - A regra de `listMaterials` é provada no smoke (banco real), não em teste unitário.
-- 🔴 **Item 10 (produção) PENDENTE.** Nunca houve DELETE em produção. Depois do deploy: aula descartável (criar,
+- ✅ **Item 10 provado em 30/11/2026, depois do deploy:** dentro do container do app de produção, com o `r2.ts`
+  do próprio app — PUT de um objeto de teste (`_deploy-check/…`), HEAD existe, `deleteObject` → `true`, HEAD
+  ausente. A chave do R2 de produção apaga. Logs do app sem `[r2] DELETE falhou`. (Texto original abaixo.)
+- ~~Item 10 (produção) PENDENTE.~~ Nunca houve DELETE em produção. Depois do deploy: aula descartável (criar,
   anexar arquivo e vídeo, apagar a aula, conferir os objetos), procurar `[r2] DELETE falhou` nos logs; se o token
   do R2 não tiver delete, trocar o token antes de dar a fase por pronta. Nada foi feito em produção nem deploy.
 ## Revisão (agente principal, 30/11/2026)
