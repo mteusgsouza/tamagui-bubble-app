@@ -216,12 +216,12 @@ Detalhe de cada pendência em [`docs/build-log/STATE.md`](docs/build-log/STATE.m
 |---|---|---|
 | Framework | **[One](https://onestack.dev)** 1.14.2 | Rotas por arquivo para web **e** nativo, com API routes (`app/api/*+api.ts`) no mesmo repo |
 | UI | **[Tamagui](https://tamagui.dev)** 2.0.0-rc.34 | Um componente que compila para DOM e para React Native, com tema e tokens de verdade |
-| Auth | **[Better Auth](https://www.better-auth.com)** 1.3.32 | E-mail/senha + social + JWT, com hooks na criação de usuário |
+| Auth | **[Better Auth](https://www.better-auth.com)** 1.5.6 | E-mail/senha + social + JWT, com hooks na criação de usuário |
 | Dados no cliente | **[React Query](https://tanstack.com/query)** 5 | Cache em memória com stale-while-revalidate: a tela lê do cache e revalida por baixo |
 | ORM / schema | **[Drizzle](https://orm.drizzle.team)** 1.0.0-beta.9 | Schema em TS, migrations versionadas |
 | Banco | **Postgres 17** + pgvector | No mesmo host do app em produção — leitura sem viagem de rede |
 | Mídia | **Cloudflare R2** | PUT assinado direto do cliente; sem egress e sem passar bytes pelo app |
-| Pagamento | **[Stripe](https://stripe.com)** 22.6.0 | Checkout hospedado, assinatura e compra avulsa no mesmo adapter; o portal do cliente evita construir tela de cancelamento |
+| Pagamento | **[Stripe](https://stripe.com)** 22.6.2 | Checkout hospedado, assinatura e compra avulsa no mesmo adapter; o portal do cliente evita construir tela de cancelamento |
 | Busca do tutor | **pgvector** no próprio Postgres | Vetor + texto completo (`tsv`) numa query só, sem banco vetorial à parte |
 | LLM e embeddings | **Cloudflare Workers AI** (produção) · DeepSeek / Ollama (dev) | Protocolo compatível com OpenAI por `fetch` puro; o modelo não cabe na máquina de 1 GB de produção |
 | Extração de PDF | **[unpdf](https://github.com/unjs/unpdf)** | Texto por página, para a citação apontar a página certa |
@@ -361,7 +361,7 @@ de Perfil lê. Ao subir a versão, mexa nos dois — o teste
 | iOS mínimo | 17.0 · Xcode 26.0 |
 | Bun / Node | 1.3.9 / 24.3.0 |
 | One / Tamagui / React Query | 1.14.2 / 2.0.0-rc.34 / 5.103.2 |
-| Stripe | 22.6.0 |
+| Stripe | 22.6.2 |
 | Expo / React Native / React | 55 / 0.83.2 / 19.2.0 |
 | Postgres / pgvector | 17 / 0.8 |
 
