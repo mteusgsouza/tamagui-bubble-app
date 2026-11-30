@@ -10,7 +10,7 @@ export const APP_NAME = 'Bubble'
  *
  * Ao subir, mexa aqui **e** no `package.json`, que não consegue importar daqui.
  */
-export const APP_VERSION = '1.0.0'
+export const APP_VERSION = '1.1.0'
 export const APP_NAME_LOWERCASE = 'bubble'
 
 // Domain

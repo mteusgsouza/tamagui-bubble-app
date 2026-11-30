@@ -1,6 +1,6 @@
 {
   "name": "my-bubble-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "resolutions": {
     "sharp": "npm:@tamagui/proxy-worm@1.123.14",
