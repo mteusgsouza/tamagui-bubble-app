@@ -9,7 +9,7 @@
 // produção ainda — a pendência é a mesma de `expire-subscriptions`.
 
 import { CRON_SECRET } from '~/server/env-server'
-import { sweepOrphanDocuments } from '~/server/media/purge'
+import { sweepOrphanMedia } from '~/server/media/purge'
 import { runTutorIngestJob } from '~/server/tutor/ingest/job'
 
 import type { Endpoint } from 'one'
@@ -35,8 +35,8 @@ const run = async (request: Request) => {
   }
 
   try {
-    // material enviado numa aula e nunca salvo: sai do R2 depois de 24 h
-    const orphansRemoved = await sweepOrphanDocuments()
+    // upload nunca salvo ou nunca terminado (qualquer tipo): sai do R2 depois de 24 h
+    const orphansRemoved = await sweepOrphanMedia()
     if (orphansRemoved) console.info(`[cron] tutor-ingest: ${orphansRemoved} upload(s) órfão(s) apagado(s)`)
 
     const result = await runTutorIngestJob()

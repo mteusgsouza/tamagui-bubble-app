@@ -25,6 +25,8 @@ export type ChatItem = {
   mode: 'chat' | 'summary'
   content: string
   citations: TutorCitation[]
+  /** epoch ms (UTC): da conversa carregada vem do servidor; no stream, é a hora do envio */
+  createdAt: number | null
   /** o texto ainda está chegando */
   streaming?: boolean
   /** resposta pronta "não encontrei no material" (o LLM não foi chamado) */
@@ -79,15 +81,24 @@ export function useTutorChat(courseId: string, lessonId: string | null) {
       const replyKey = nextKey()
       setError(null)
       setStreaming(true)
+      const sentAt = Date.now()
       setItems((list) => [
         ...list,
-        { key: userKey, role: 'user', mode: args.mode, content: question, citations: [] },
+        {
+          key: userKey,
+          role: 'user',
+          mode: args.mode,
+          content: question,
+          citations: [],
+          createdAt: sentAt,
+        },
         {
           key: replyKey,
           role: 'assistant',
           mode: args.mode,
           content: '',
           citations: [],
+          createdAt: sentAt,
           streaming: true,
         },
       ])
@@ -198,6 +209,7 @@ export function useTutorChat(courseId: string, lessonId: string | null) {
             mode: m.mode,
             content: m.content,
             citations: m.citations,
+            createdAt: m.createdAt,
           })),
         )
         setThreadId(id)

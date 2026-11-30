@@ -438,6 +438,7 @@ export async function updateLesson(
   // arquivos tirados da aula: saem do R2 só depois do commit (rollback não pode apagá-los)
   let removedMediaIds: string[] = []
   let materialsAdded = 0
+  let replacedMediaId: string | null = null
 
   const db = getDb()
   const write = db.transaction(async (tx) => {
@@ -459,11 +460,15 @@ export async function updateLesson(
     }
 
     const [current] = await tx
-      .select({ courseId: lesson.courseId, moduleId: lesson.moduleId })
+      .select({ courseId: lesson.courseId, moduleId: lesson.moduleId, mediaId: lesson.mediaId })
       .from(lesson)
       .where(eq(lesson.id, args.lessonId))
       .limit(1)
     if (!current) return notFound('Aula não encontrada.')
+    // vídeo/áudio/foto antigo: se a troca (ou a retirada) valer, o arquivo sai do R2 depois do commit
+    if (args.mediaId !== undefined && args.mediaId !== current.mediaId) {
+      replacedMediaId = current.mediaId
+    }
 
     const moving = args.moduleId !== undefined && args.moduleId !== current.moduleId
     if (moving) {
@@ -541,9 +546,11 @@ export async function updateLesson(
   if (args.title !== undefined || args.body !== undefined || materialsAdded > 0) {
     triggerTutorIngest()
   }
+  // o vídeo antigo entra na mesma chamada: `purgeUnusedMedia` recusa o que outra tabela usa
+  if (replacedMediaId) removedMediaIds = [...removedMediaIds, replacedMediaId]
   if (removedMediaIds.length) await purgeUnusedMedia(removedMediaIds)
   // aproveita a ida ao servidor para levar embora upload de tela abandonada (não há cron
-  // agendado em produção; ver `sweepOrphanDocuments`)
+  // agendado em produção; ver `sweepOrphanMedia`)
   if (args.materials !== undefined) triggerOrphanSweep()
   return result
 }
@@ -562,10 +569,15 @@ export async function removeLesson(
   if (!requireContentAdmin(viewer)) return forbidden()
 
   const db = getDb()
-  // os documentos da aula vão por cascade; os arquivos deles, só apagando do R2 à mão
-  const materialMedia = await lessonMaterialMediaIds(db, args.lessonId)
+  // os documentos da aula vão por cascade; os arquivos deles e o vídeo/áudio/foto da aula
+  // (`lesson.mediaId` é `set null`) só saem do R2 apagando à mão — e só depois do delete,
+  // para `purgeUnusedMedia` já não enxergar a aula como referência
+  const [[row], materialMedia] = await Promise.all([
+    db.select({ mediaId: lesson.mediaId }).from(lesson).where(eq(lesson.id, args.lessonId)).limit(1),
+    lessonMaterialMediaIds(db, args.lessonId),
+  ])
   await db.delete(lesson).where(eq(lesson.id, args.lessonId))
-  await purgeUnusedMedia(materialMedia)
+  await purgeUnusedMedia(row?.mediaId ? [...materialMedia, row.mediaId] : materialMedia)
   return { ok: true, lessonId: args.lessonId }
 }
 

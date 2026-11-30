@@ -14,6 +14,7 @@ import {
   type LessonMaterialDraft,
 } from '~/features/admin/LessonMaterialsField'
 import { LessonMediaField } from '~/features/admin/LessonMediaField'
+import { ApiError } from '~/helpers/apiFetch'
 import { apiMessage } from '~/helpers/apiMessage'
 import { Button } from '~/interface/buttons/Button'
 import { showToast } from '~/interface/toast/helpers'
@@ -72,19 +73,29 @@ export const AdminLessonEditPage = memo(() => {
   }, [tutorQuery.data, materials])
 
   // sair da tela sem salvar: o que subiu e não foi salvo sai do R2 (a varredura de 24 h é a
-  // rede de segurança para aba fechada, onde nada roda)
-  const pendingDiscard = useRef<{ courseId: string; mediaIds: string[] }>({
-    courseId: '',
-    mediaIds: [],
-  })
-  pendingDiscard.current = {
-    courseId: course?.id ?? '',
-    mediaIds: (materials ?? []).filter((m) => !m.saved).map((m) => m.mediaId),
-  }
+  // rede de segurança para aba fechada, onde nada roda).
+  //
+  // 🔴 Corrida com o "Salvar": se a tela some com um salvamento em voo, o descarte espera esse
+  // salvamento terminar e só leva o que continuou `saved: false`. Descartar na hora apagaria do
+  // R2 (o purge apaga o objeto antes de conferir a linha) um arquivo que o servidor está
+  // gravando como material. Por isso a lista vive também numa ref, que o `save` atualiza
+  // **sem depender de re-render** (a tela já pode ter desmontado quando ele termina).
+  const materialsRef = useRef<LessonMaterialDraft[] | null>(null)
+  materialsRef.current = materials
+  const courseIdRef = useRef('')
+  courseIdRef.current = course?.id ?? ''
+  const savingRef = useRef<Promise<unknown> | null>(null)
   useEffect(
     () => () => {
-      const { courseId, mediaIds } = pendingDiscard.current
-      if (courseId) for (const id of mediaIds) void discardUnsavedMaterial(courseId, id)
+      const courseId = courseIdRef.current
+      if (!courseId) return
+      const inFlight = savingRef.current
+      void (async () => {
+        if (inFlight) await inFlight.catch(() => {})
+        for (const m of materialsRef.current ?? []) {
+          if (!m.saved) void discardUnsavedMaterial(courseId, m.mediaId)
+        }
+      })()
     },
     [],
   )
@@ -130,7 +141,7 @@ export const AdminLessonEditPage = memo(() => {
     if (saving || !draft.title.trim()) return
     setSaving(true)
     try {
-      await adminCourses({
+      const request = adminCourses({
         action: 'updateLesson',
         lessonId: lesson.id,
         title: draft.title.trim(),
@@ -143,22 +154,56 @@ export const AdminLessonEditPage = memo(() => {
           ? { materials: materials.map((m) => ({ mediaId: m.mediaId, title: m.title })) }
           : {}),
       })
-      if (materials) setMaterials(materials.map((m) => ({ ...m, saved: true })))
+      // o descarte do desmonte espera este salvamento (ver `savingRef`)
+      savingRef.current = request
+      await request
+      if (materials) {
+        const savedList = materials.map((m) => ({ ...m, saved: true }))
+        materialsRef.current = savedList // vale mesmo se a tela já desmontou
+        setMaterials(savedList)
+      }
       invalidate()
       showToast('Aula salva', { type: 'success' })
     } catch (error) {
-      showToast('Não deu para salvar', {
-        type: 'error',
-        message: apiMessage(error, ADMIN_MESSAGES),
-      })
+      if (materials && error instanceof ApiError && error.code === 'not-found') {
+        // um material já salvo foi apagado na tela do curso: o servidor recusou o salvamento
+        // inteiro. Relê os materiais do servidor (os novos, ainda não salvos, ficam) e avisa.
+        const fresh = await tutorQuery.refetch()
+        const serverDocs = (fresh.data?.tutor.documents ?? []).filter(
+          (d) => d.lessonId === lesson.id && d.sourceType === 'upload' && d.mediaId,
+        )
+        if (fresh.data) {
+          setMaterials([
+            ...serverDocs.map((d) => ({ mediaId: d.mediaId!, title: d.title, saved: true })),
+            ...materials.filter((m) => !m.saved),
+          ])
+        }
+        showToast('Não deu para salvar', {
+          type: 'error',
+          message:
+            'Um material foi apagado em outra tela. A lista foi atualizada: confira e salve de novo.',
+        })
+      } else {
+        showToast('Não deu para salvar', {
+          type: 'error',
+          message: apiMessage(error, ADMIN_MESSAGES),
+        })
+      }
     } finally {
+      savingRef.current = null
       setSaving(false)
     }
   }
 
   const actions = (
     <XStack gap="$2">
-      <Button size="$3" variant="outlined" onPress={back} data-testid="back-to-course">
+      <Button
+        size="$3"
+        variant="outlined"
+        onPress={back}
+        disabled={saving}
+        data-testid="back-to-course"
+      >
         Voltar ao curso
       </Button>
       <Button

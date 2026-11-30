@@ -2,6 +2,7 @@ import { Link } from 'one'
 import { memo, useMemo, useState } from 'react'
 import { SizableText, Spinner, XStack, YStack } from 'tamagui'
 
+import { dateTimeAbsolute } from '~/features/feed/formatDate'
 import { Pressable } from '~/interface/buttons/Pressable'
 
 import { plainText, splitCitations } from './citationText'
@@ -27,9 +28,17 @@ export const MessageBubble = memo(({ item, courseSlug }: Props) => {
     [item.content, known],
   )
 
+  // data e hora absolutas: é o que diz se a resposta veio antes ou depois de o material mudar
+  const when = dateTimeAbsolute(item.createdAt)
+  const stamp = when ? (
+    <SizableText size="$1" color="$color9" data-testid="tutor-message-time">
+      {when}
+    </SizableText>
+  ) : null
+
   if (item.role === 'user') {
     return (
-      <XStack justify="flex-end" data-testid="tutor-user-message">
+      <YStack items="flex-end" gap="$1" data-testid="tutor-user-message">
         <YStack
           maxW="85%"
           px="$3.5"
@@ -42,7 +51,8 @@ export const MessageBubble = memo(({ item, courseSlug }: Props) => {
             {item.content}
           </SizableText>
         </YStack>
-      </XStack>
+        {stamp}
+      </YStack>
     )
   }
 
@@ -87,6 +97,7 @@ export const MessageBubble = memo(({ item, courseSlug }: Props) => {
           </SizableText>
         )}
       </YStack>
+      {stamp}
 
       {!item.streaming && item.citations.length > 0 ? (
         <YStack gap="$1.5" data-testid="tutor-sources">

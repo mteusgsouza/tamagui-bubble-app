@@ -49,3 +49,26 @@ export const visibilityLabel = (visibility: string) =>
 /** "1 comentário" / "12 comentários" — plural sem lib de i18n. */
 export const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`
+
+/**
+ * "29/11/2026 às 14:32" — data e hora **absolutas**, no fuso de quem olha. Relativo ("há 3
+ * dias") não serve nas mensagens do tutor: o que importa é saber se a resposta veio antes ou
+ * depois de o material mudar. `timeZone` existe para o teste fixar o fuso; a tela não passa.
+ */
+export function dateTimeAbsolute(epochMs?: number | null, timeZone?: string) {
+  if (!epochMs) return ''
+  const date = new Date(epochMs)
+  const day = date.toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone,
+  })
+  const time = date.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23', // meia-noite é 00:05, não 24:05
+    timeZone,
+  })
+  return `${day} às ${time}`
+}

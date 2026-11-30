@@ -8,6 +8,7 @@ import { TUTOR_MESSAGES } from '~/data/client/messages'
 import { BOTTOM_BAR_HEIGHT } from '~/constants/navigation'
 import { ApiError } from '~/helpers/apiFetch'
 import { apiMessage } from '~/helpers/apiMessage'
+import { dateTimeAbsolute } from '~/features/feed/formatDate'
 import { Button } from '~/interface/buttons/Button'
 import { Pressable } from '~/interface/buttons/Pressable'
 import { TextArea } from '~/interface/forms/TextArea'
@@ -276,6 +277,12 @@ const ThreadList = ({
               >
                 {t.title}
               </SizableText>
+              {/* `updatedAt` acompanha a última mensagem da conversa */}
+              {t.updatedAt ? (
+                <SizableText size="$1" color="$color9" data-testid="tutor-thread-time">
+                  {dateTimeAbsolute(t.updatedAt)}
+                </SizableText>
+              ) : null}
             </Pressable>
             <Pressable onPress={() => void remove(t.id)} disabled={busy === t.id} role="button" aria-label="Apagar conversa">
               <SizableText size="$2" color="$color9">

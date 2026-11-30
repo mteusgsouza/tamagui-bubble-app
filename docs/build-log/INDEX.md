@@ -50,7 +50,7 @@ handoff anterior ficou incompleto — registre isso no seu.
 | ✅ | **24 — Tutor IA: ingestão** (PDF/TXT/MD + texto das aulas) | [plano](./plan/24-tutor-ingestao.md) | [handoff](./handoffs/24-tutor-ingestao.md) | — |
 | ✅ | **25 — Tutor IA: chat no servidor** (busca, prompt, rotas) — canário passa; abort e stream por navegador/Caddy ficam sem prova | [plano](./plan/25-tutor-chat-servidor.md) | [handoff](./handoffs/25-tutor-chat-servidor.md) | — |
 | ✅ | **26 — Tutor IA: tela do aluno** — provada no navegador web; celular e `expo/fetch` ficam sem prova | [plano](./plan/26-tutor-tela-do-aluno.md) | [handoff](./handoffs/26-tutor-tela-do-aluno.md) | — |
-| ⬜ | **27 — Apagar aula sem lixo (vídeo no R2) + data nas conversas do tutor** — planejada em 29/11/2026, revista em 30/11 (+6 pontas soltas) | [plano](./plan/27-limpeza-midia-aula.md) | — | `bun dev` para a prova no navegador |
+| 🟡 | **27 — Apagar aula sem lixo (vídeo no R2) + data nas conversas do tutor** — código e smokes (Postgres + R2) ✅ em 30/11; falta navegador e o DELETE em produção | [plano](./plan/27-limpeza-midia-aula.md) | [handoff](./handoffs/27-limpeza-midia-aula.md) | `bun dev` para a prova no navegador |
 | ⬜ | **28 — Tutor: 3 perguntas grátis** (demo conta por IP, conta normal por conta) | [plano](./plan/28-tutor-perguntas-gratis.md) | — | prova de IP em produção com duas redes |
 | ⬜ | **29 — Questionário no curso** (aula do tipo `quiz`, gabarito só no servidor) | [plano](./plan/29-questionario.md) | — | — |
 | ⬜ | **30 — Curso de teste gratuito** (biologia, todo tipo de upload, local + produção) | [plano](./plan/30-curso-de-teste.md) | — | aprovar downloads · SSH na Lightsail |
